@@ -227,6 +227,7 @@ OLEDモジュールなど、取り付けにはんだ付けが必要な部品も�
 > 次の2種類は、どちらも静音リングを内蔵したロープロファイルスイッチで、打鍵音が控えめです。  
 > 5個入りのため、24個必要な場合は5袋（25個）ご購入ください。
 >
+> - [Kailh Choc V2 キースイッチ](https://shop.talpkeyboard.com/collections/kailh-chocv2)
 > - [Kailh Deep Sea Silent MINI Islet（サイレントリニア / 45g）](https://shop.talpkeyboard.com/products/kailh-deep-sea-silent-mini-chocv2-islet) …… 引っかかりのない軽い押し心地が好みの方向け
 > - [Kailh Deep Sea Silent MINI Whale（サイレントタクタイル / 45g）](https://shop.talpkeyboard.com/products/kailh-deep-sea-silent-mini-chocv2-whale) …… 押した感触をはっきり感じたい方向け
 >
@@ -236,6 +237,7 @@ OLEDモジュールなど、取り付けにはんだ付けが必要な部品も�
 > 無刻印で、1個単位から購入できます。  
 > レイアウトに合わせて1Uと1.5Uを組み合わせてください。
 >
+> - [THT（Tai-Hao Thins）ロープロファイルキーキャップ](https://shop.talpkeyboard.com/collections/tht-tai-hao-thins-mx)
 > - [THT ロープロファイル キーキャップ 1U（ホワイト）](https://shop.talpkeyboard.com/products/tht-mx-1u-white-bulk)
 > - [THT ロープロファイル キーキャップ 1.5U（ホワイト）](https://shop.talpkeyboard.com/products/tht-mx-1-5u-white)
 >
