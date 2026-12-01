@@ -1,6 +1,9 @@
 # GBC24
-Modular Shortcut Keyboard
-  
+Modular Shortcut Keyboard  
+<div class="grp">
+　<a href="https://cyberdeckarsenal.booth.pm/items/9230948">BOOTH</a>
+　<a href="https://shop.yushakobo.jp/products/18707">遊舎工房</a>
+</div>
 <p>
   <img src="images/gbc24_main.jpg" alt="GBC24 本体。24個のキーと、親指側のジョイスティック、回転ダイヤルが並ぶ" width="58%">
   <img src="images/gbc24_variation.jpg" alt="白いケースにトラックボールユニットを付けた作例" width="40%">
