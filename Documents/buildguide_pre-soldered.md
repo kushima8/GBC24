@@ -216,6 +216,8 @@ OLEDモジュールなど、取り付けにはんだ付けが必要な部品も�
 > - [Pro Micro Type-C版](https://shop.yushakobo.jp/products/3905)
 > - [Pro Micro ATmega32U4-MU 5V/16MHz/USB-C（互換品/青）](https://shop.talpkeyboard.com/products/promicro-atmega32u4mu-5v16mhz-usb-c)
 > - [RP2040 Kee Boar Driver](https://akizukidenshi.com/catalog/g/g117312/)
+>
+> ※KB2040の基板の色は、以前はピンク色でしたが、現在は黒色に変更されています。
  
 > **※2 おすすめの部品について**
 >
