@@ -243,7 +243,13 @@ OLEDモジュールなど、取り付けにはんだ付けが必要な部品も�
 > - [THT ロープロファイル キーキャップ 1U（ホワイト）](https://shop.talpkeyboard.com/products/tht-mx-1u-white-bulk)
 > - [THT ロープロファイル キーキャップ 1U（ホーミング/ホワイト）](https://shop.talpkeyboard.com/products/tht-homing-mx-white)
 > - [THT ロープロファイル キーキャップ 1.5U（ホワイト）](https://shop.talpkeyboard.com/products/tht-mx-1-5u-white)
+>   
+> 親指側のキーが低く押しにくいと感じた場合は、次のような高さのあるキーキャップに替えると改善することがあります。
+>  
+> - [DSA 無刻印キーキャップ（1個）](https://shop.yushakobo.jp/products/dsa-blank-keycaps) …… 1U
+> - [DSA 無刻印キーキャップ - 1.5u](https://shop.yushakobo.jp/products/10731) …… 1.5U
 >
+
 > 上記キーキャップはMX軸用のため、MX互換ステムを持つ**Choc V2にのみ対応**します。  
 > Choc V1のスイッチを使用する場合は、Choc V1専用のキーキャップをご用意ください。
 >
