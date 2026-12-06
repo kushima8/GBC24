@@ -241,6 +241,7 @@ OLEDモジュールなど、取り付けにはんだ付けが必要な部品も�
 >
 > - [THT（Tai-Hao Thins）ロープロファイルキーキャップ](https://shop.talpkeyboard.com/collections/tht-tai-hao-thins-mx)
 > - [THT ロープロファイル キーキャップ 1U（ホワイト）](https://shop.talpkeyboard.com/products/tht-mx-1u-white-bulk)
+> - [THT ロープロファイル キーキャップ 1U（ホーミング/ホワイト）](https://shop.talpkeyboard.com/products/tht-homing-mx-white)
 > - [THT ロープロファイル キーキャップ 1.5U（ホワイト）](https://shop.talpkeyboard.com/products/tht-mx-1-5u-white)
 >
 > 上記キーキャップはMX軸用のため、MX互換ステムを持つ**Choc V2にのみ対応**します。  
