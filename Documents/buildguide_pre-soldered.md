@@ -65,7 +65,7 @@ GBC24のケースは3Dプリンタで製造しています。
 - 対応OS：Windows／macOS／iPadOS（iPadはUSB Type-C端子を搭載した機種）
 - 接続：USB Type-C（有線）。専用ドライバーのインストールは不要です。
 - 動作確認済みのソフト：WindowsではAdobe PhotoshopとCLIP STUDIO PAINT、iPadではProcreateとCLIP STUDIO PAINT  
-  macOSでも動作する見込みですが、確認はしていません。
+  macOSでは、購入者の方からCLIP STUDIO PAINTで問題なく動作したとの報告をいただいています。
  
 次の点にご注意ください。
  
@@ -483,5 +483,6 @@ GBC24では、ジョイスティックのモード切替やマウス速度の調
 交換後は、トラックボール用のファームウェアの書き込みが必要です。
  
 [Reexトラックボールユニット ビルドガイド](https://github.com/kushima8/PMW3360/blob/main/documents/buildguide.md#トラックボールユニットの取り付けgbc24)
+ 
  
  
