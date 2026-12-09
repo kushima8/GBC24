@@ -62,7 +62,7 @@ GBC24のケースは3Dプリンタで製造しています。
  
 ### 動作環境について
  
-- 対応OS：Windows／macOS／iPadOS（iPadはUSB Type-C端子を搭載した機種）
+- 対応OS：Windows／macOS／iPadOS／Android（iPadはUSB Type-C端子を搭載した機種）
 - 接続：USB Type-C（有線）。専用ドライバーのインストールは不要です。
 - 動作確認済みのソフト：WindowsではAdobe PhotoshopとCLIP STUDIO PAINT、iPadではProcreateとCLIP STUDIO PAINT  
   macOSでは、購入者の方からCLIP STUDIO PAINTで問題なく動作したとの報告をいただいています。
