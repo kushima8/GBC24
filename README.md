@@ -38,6 +38,13 @@ Modular Shortcut Keyboard
 [接続・設定マニュアル（トラックボールユニット装着版・日本語）](Documents/GBC24_接続・設定マニュアル（トラックボールユニット装着版）.md)<br>
 [追加キーコード一覧（日本語）](Documents/addition_keycode.md)<br>
 [ファームウェア書き込み（更新）マニュアル（日本語）](Documents/GBC24_ファームウェア書き込みマニュアル.md)
+
+## ライセンス
+
+- PCB・STEP・STL・SVG・ドキュメントなど：CC BY-NC-SA 4.0（[LICENSE](LICENSE)）
+- HEX・UF2（ファームウェア）：QMK Firmware / Vial から作ったものなので GPL-2.0-or-later です（CC BY-NC-SA ではありません。[HEX/LICENSE](HEX/LICENSE)・[UF2/LICENSE](UF2/LICENSE)）<br>
+  ソース：[kushima8/qmk_firmware](https://github.com/kushima8/qmk_firmware) ・ [kushima8/vial-qmk](https://github.com/kushima8/vial-qmk)
+- GBC24 Viewer：CC BY-NC-SA 4.0（同梱のフォントなどは OFL.txt・THIRD-PARTY-NOTICES.txt のとおり）
  
 ![120px-Cc-by-nc-sa_icon svg](https://user-images.githubusercontent.com/58157342/87903527-24883480-ca97-11ea-86a5-e6abcf258247.png)
   
