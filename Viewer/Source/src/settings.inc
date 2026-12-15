@@ -449,22 +449,20 @@ static void tabView(Ctx &c) {
         changed();
     });
     c.y += 36 * S;
-    toggle(c, L"いつも手前に出す", false, m.topmost, [] {
+    toggle(c, L"最前面", false, m.topmost, [] {
         if (em == g_set.mode) SetWindowPos(g_hwnd, M().topmost ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     });
-    toggle(c, L"キーを全部隠す", true, m.hideAll, [] { g_set.ms[1 - em].hideAll = g_set.ms[em].hideAll; });
+    toggle(c, L"全部隠す", true, m.hideAll, [] { g_set.ms[1 - em].hideAll = g_set.ms[em].hideAll; });
     if (em == 1) { // ロックは配信モードだけ
         toggle(c, L"ロック", false, m.lock, [] { if (g_set.mode == 1 && g_set.ms[1].lock) closeBalloonHook(); });
         note(c, L"ロックすると、本体をクリックしても吹き出しを出さず、タブを押してもレイヤーを切り替えません");
     }
 
-    section(c, L"状態アイコン", L"レイヤーのタブの上のアイコン");
-    toggle(c, L"アイコンを出す", true, k.iconShow, [] { applySize(g_hwnd); });
-    if (k.iconShow) toggle(c, L"アイコンを押して切り替える", true, k.iconClick);
-    else toggleOff(c, L"アイコンを押して切り替える", k.iconClick);
-    if (k.iconShow && k.iconClick) toggle(c, L"クリックを通すも押せる", true, k.iconClickThru);
-    else toggleOff(c, L"クリックを通すも押せる", k.iconClickThru);
-    note(c, L"右端に、左から クリックを通す・ロック・最前面・全部隠す (ロックは配信モードだけ、クリックを通すは配信モードの透明のときだけ)。オンは濃く、オフは薄く出ます。ロック中は鍵だけ押せます。「クリックを通すも押せる」をオンにすると、クリックを通すがオフのときに押してオンにできます (戻すのはホットキーかトレイから)");
+    if (em == 1) { // 状態アイコンは配信モードだけ
+        section(c, L"状態アイコン", L"レイヤーのタブの右端のアイコン");
+        toggle(c, L"アイコンを出す", false, k.iconShow, [] { applySize(g_hwnd); });
+        note(c, L"上の段に 最前面・ロック、下の段に 全部隠す・クリックを通す（透明のときだけ）を出します。ヘッダーのボタンと同じ絵で、オンのものは橙になります。ヘッダーが出ていないときも、本体を見れば分かります。アイコンは押しても切り替わりません（ヘッダー・右クリック・ホットキーで切り替えます）");
+    }
 
     if (em == 1) {
         section(c, L"背景", L"既定は透明。OBS のクロマキーで抜くときはグリーンバック");
@@ -876,13 +874,9 @@ static void tabMotion(Ctx &c) {
 
 // 「メニューとホットキー」タブ
 static void tabMenu(Ctx &c) {
-    Common &k = g_set.c;
-    section(c, L"メニューの出し方");
-    rowLabel(c, L"出し方", true);
-    segAt(c, c.x1, c.y + 18 * S, {L"全部ヘッダー", L"全部右クリック", L"項目ごと"}, k.menuMode, [](int v) { setMenuMode(v); });
-    c.y += 36 * S;
-    note(c, L"切断する・並び・配信モード・最前面・ロック（配信モードだけ）は、ヘッダーの左端にいつも出ます（右クリックにも出ます）。設定・終了は、ヘッダーの右端と右クリックのいちばん下にいつも出ます。");
-    note(c, L"左のつまみを持って上下に動かすと並びが変わります。上にある物ほど先（ヘッダーは左、右クリックは上）に出ます。ヘッダーに入りきらない物は、右の物から順に「その他」に入ります（窓を広げると増えます）。");
+    section(c, L"ボタンの並びと出す物", L"並びはヘッダーと右クリックで同じです");
+    note(c, L"左のつまみを持って上下に動かすと並びが変わります。上にある物ほど、ヘッダーでは左、右クリックでは上に出ます。右のチェックを外すと、その物をヘッダー／右クリックに出しません（両方外した物は、ホットキーがあればホットキーで使えます）。");
+    note(c, L"切断する・並び・配信モード・最前面・ロック（配信モードだけ）はヘッダーの左端と右クリックの上、設定・終了はヘッダーの右端と右クリックのいちばん下に、いつも出ます。ヘッダーに入りきらない物は、右の物から順に、右端の点 3 つのボタンに入ります（窓を広げると増えます）。");
     {
         auto  order = menuOrderNow();
         int   n = (int)order.size();
@@ -893,8 +887,11 @@ static void tabMenu(Ctx &c) {
             shown.erase(shown.begin() + dragPos);
             shown.insert(shown.begin() + std::clamp(dragTo, 0, n - 1), v);
         }
-        bool  per = k.menuMode == 2;
-        float rh = 34 * S, top = c.y + 4 * S;
+        float rh = 34 * S, top = c.y + 4 * S + 20 * S;
+        // チェックの列 (ヘッダー・右クリック) の見出し
+        float colH = c.x0 + c.w - 112 * S, colC = c.x0 + c.w - 44 * S;
+        tx::draw(c.g, L"ヘッダー", colH, top - 16 * S, c.fs * 0.8f, DM, false, 1);
+        tx::draw(c.g, L"右クリック", colC, top - 16 * S, c.fs * 0.8f, DM, false, 1);
         listTop = top;
         listRowH = rh;
         grips.clear();
@@ -916,30 +913,46 @@ static void tabMenu(Ctx &c) {
             for (int dy = -1; dy <= 1; dy++)
                 for (int dx = 0; dx < 2; dx++) circle(c.g, gx + dx * 6 * S, cy + dy * 5 * S, 1.6f * S, DM);
             tx::draw(c.g, std::to_wstring(r + 1), c.x0 + 48 * S, cy, c.fs * 0.8f, DM, false, 2);
-            float room = c.x1 - (c.x0 + 58 * S) - 10 * S;
+            float room = (colH - 22 * S) - (c.x0 + 58 * S);
             float f = std::min(c.fs * 0.95f, room / std::max(tx::em(MI_NAMES[i], false), 0.1f));
-            tx::draw(c.g, MI_NAMES[i], c.x0 + 58 * S, cy, f, TX, false, 0);
-            // 右クリック／ヘッダー (項目ごとのときだけ押せる。ほかは今の出し方を灰色で見せる)
-            int v = per ? ((k.hdrMask >> i) & 1) : (k.menuMode == 0 ? 1 : 0);
-            segAt(c, c.x1, cy, {L"右クリック", L"ヘッダー"}, v, [i](int nv) {
-                if (nv) g_set.c.hdrMask |= 1u << i;
-                else g_set.c.hdrMask &= ~(1u << i);
-                if (g_set.mode == 0) applySize(g_hwnd);
-                changed();
-            }, per && dragPos < 0);
+            bool  any = menuShown(i, true) || menuShown(i, false);
+            tx::draw(c.g, MI_NAMES[i], c.x0 + 58 * S, cy, f, any ? TX : DM, false, 0); // 両方外した物は薄く
+            // チェック 2 つ (ヘッダー・右クリック)。押す所はつまみより先に受ける (hits)
+            for (int k = 0; k < 2; k++) {
+                bool  hdr = k == 0, on = menuShown(i, hdr);
+                float bx = hdr ? colH : colC, bs = 9 * S;
+                RectF br(bx - bs, cy - bs, bs * 2, bs * 2);
+                if (on) {
+                    fillRound(c.g, br, 4 * S, AC);
+                    Pen pc(ON, 2 * S);
+                    pc.SetStartCap(LineCapRound); pc.SetEndCap(LineCapRound); pc.SetLineJoin(LineJoinRound);
+                    PointF pts[3] = {PointF(bx - 5 * S, cy), PointF(bx - 1.5f * S, cy + 4 * S), PointF(bx + 5 * S, cy - 4 * S)};
+                    c.g.DrawLines(&pc, pts, 3);
+                } else {
+                    fillRound(c.g, br, 4 * S, SEL);
+                    strokeRound(c.g, br, 4 * S, LINE, 1);
+                }
+                if (dragPos < 0)
+                    hit(RectF(bx - 22 * S, y, 44 * S, rh), [i, hdr] {
+                        unsigned &m = hdr ? g_set.c.menuHideHdr : g_set.c.menuHideCtx;
+                        m ^= 1u << i;
+                        changed();
+                    });
+            }
             if (dragPos < 0) grips.push_back({RectF(c.x0 + 4 * S, y, c.x1 - c.x0 - 12 * S, rh), r});
         }
         c.y = top + n * rh + 10 * S;
-        button(c, c.x0 + 8 * S, c.y + 14 * S, L"初めの並びに戻す", [] {
+        button(c, c.x0 + 8 * S, c.y + 14 * S, L"初めの並びに戻す（全部出す）", [] {
             g_set.c.menuOrder.clear();
+            g_set.c.menuHideHdr = g_set.c.menuHideCtx = 0;
             changed();
-        }, !menuOrderIsDefault());
+        }, !menuOrderIsDefault() || !menuShownAll());
         c.y += 38 * S;
     }
-    note(c, L"ヘッダーでは、配信モードはトグル、並びはラジオボタン、拡大率は縮小・拡大のボタンと一覧で切り替えます。配信モードでは、本体の上にヘッダーの分の黒い段をいつも取り、マウスを乗せている間だけそこにヘッダーを出します (OBS ブラウザソースには段もヘッダーも出ません)");
+    note(c, L"ヘッダーのボタンは絵と 1 文字で出します。マウスを乗せると名前（ホットキーがあればそれも）が出ます。オンのボタンは橙、今は押せないボタンは薄く出ます。配信モードでは、本体の上にヘッダーの分の黒い段をいつも取り、マウスを乗せている間だけそこにヘッダーを出します (OBS ブラウザソースには段もヘッダーも出ません)");
 
     section(c, L"ホットキー", L"どのアプリを使っていても効きます");
-    static const wchar_t *HK[4] = {L"モードの切り替え", L"クリックを通す", L"キーを全部隠す", L"ロック"};
+    static const wchar_t *HK[4] = {L"モードの切り替え", L"クリックを通す", L"全部隠す", L"ロック"};
     for (int i = 0; i < 4; i++) {
         rowLabel(c, HK[i], true);
         float cy = c.y + 18 * S;
@@ -994,7 +1007,7 @@ static void tabAbout(Ctx &c) {
         tx::draw(c.g, b, c.x0 + 150 * S, c.y + 14 * S, c.fs * 0.9f, TX, false, 0);
         c.y += 28 * S;
     };
-    line(L"版", L"1.0.0");
+    line(L"版", L"1.1.0");
     {
         Model m;
         EnterCriticalSection(&g_lock);
@@ -1196,7 +1209,7 @@ static void resetTab() {
         m.topmost = d.topmost; m.infoOn = d.infoOn; m.infoMask = d.infoMask;
         m.tdRow = d.tdRow; m.history = d.history; m.histCount = d.histCount; m.histSec = d.histSec;
         if (em == 0) c.showHiddenNormal = dc.showHiddenNormal;
-        c.iconClick = dc.iconClick; c.iconClickThru = dc.iconClickThru; c.iconShow = dc.iconShow; // 状態アイコン (両モード共通)
+        if (em == 1) c.iconShow = dc.iconShow; // 状態アイコン (配信モードだけ)
         if (em == 1) {
             m.transp = d.transp; m.opacity = d.opacity; m.clickThru = false;
             m.lock = true; // 配信モードの初めはロック
@@ -1205,7 +1218,7 @@ static void resetTab() {
             c.obsPort = dc.obsPort;
         }
         if (em == g_set.mode) applyMode(g_hwnd);
-        else applySize(g_hwnd); // 状態アイコンの段は両モード共通なので、今のモードの窓も合わせる
+        else applySize(g_hwnd);
     } else if (tab == T_COLOR) {
         memcpy(g_set.ms[0].col, COL_DEF, sizeof(g_set.ms[0].col));
         memcpy(g_set.ms[1].col, COL_DEF, sizeof(g_set.ms[1].col));
@@ -1215,9 +1228,8 @@ static void resetTab() {
         for (int i = 0; i < 4; i++) c.layerName[i].clear();
         c.showOrig = dc.showOrig;
     } else if (tab == T_MENU) {
-        c.hdrMask = dc.hdrMask;
-        c.menuMode = dc.menuMode;
         c.menuOrder = dc.menuOrder;
+        c.menuHideHdr = c.menuHideCtx = 0;
         memcpy(c.hkMods, dc.hkMods, sizeof(c.hkMods));
         memcpy(c.hkVk, dc.hkVk, sizeof(c.hkVk));
         registerHotkeys(g_hwnd);

@@ -20,6 +20,8 @@ bool  init(HINSTANCE inst);                 // 埋め込んだフォントを読
 float em(const wstring &s, bool bold);      // 文字の大きさ 1px あたりの幅
 // x はそろえ方 (align: 0 左 / 1 中央 / 2 右) の基準。cy は字の見た目の中心
 void  draw(Gdiplus::Graphics &g, const wstring &s, float x, float cy, float size, Gdiplus::Color c, bool bold = true, int align = 1);
+// 1 文字のボタン用: 字の形 (インク) の上下左右を測って、その真ん中を (cx, cy) に合わせて描く
+void  drawCentered(Gdiplus::Graphics &g, const wstring &s, float cx, float cy, float size, Gdiplus::Color c, bool bold = true);
 // lines が幅 w・高さ h に収まる大きさ (上限 maxpx)
 float fit(const std::vector<wstring> &lines, float w, float h, float maxpx, bool bold = true);
 // キーの文字 (Lbl) を枠の中に描く。maxpx は 1U のキーの文字の上限

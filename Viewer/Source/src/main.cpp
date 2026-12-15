@@ -12,6 +12,8 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <mmsystem.h>
+#include <commctrl.h>
+#include <cstddef>
 #include <cstdio>
 #include <functional>
 #include <string>
@@ -88,13 +90,10 @@ struct Common {
     int     dialFadeMs = 100;              // ダイヤルの色が消えるまで (両モード共通。0.05〜3.00 秒)
     COLORREF chroma = RGB(0x00, 0xFF, 0x00); // 配信モードをグリーンバックにしたときの背景
     bool    streamTabs = false;            // 配信モードでもレイヤーのタブを出す
-    bool    iconShow = true;               // 状態アイコンを出す (出さないときは段も取らない)
-    bool    iconClick = true;              // 状態アイコンを押して切り替える
-    bool    iconClickThru = false;         // クリックを通すもアイコンでオンにする (オフのときだけ押せる)
+    bool    iconShow = true;               // 状態アイコンを出す (配信モードだけ。レイヤーのタブの右端に 2 行で。押しても何もしない)
     bool    clickWarn = true;              // クリックを通すをオンにしたとき注意の窓を出す
-    int     menuMode = 0;                  // メニューの出し方: 0 全部ヘッダー / 1 全部右クリック / 2 項目ごと (初めは全部ヘッダー)
-    uint32_t hdrMask = 0xFFFFFu;         // 項目ごとのとき、ヘッダーに出す項目 (MI_* のビット。初めは全部ヘッダー)
-    std::vector<int> menuOrder;            // メニューの並び (MI_*。上ほど先に出す。固定の物・設定・終了は入れない)
+    std::vector<int> menuOrder;            // ヘッダーと右クリックの並び (MI_*。上ほど先 (ヘッダーは左) に出す。固定の物・設定・終了は入れない)
+    unsigned menuHideHdr = 0, menuHideCtx = 0; // ヘッダー／右クリックに出さない物 (MI_* のビット。並べ替えられる物だけ。0 = 全部出す)
     int     posCx = INT_MIN, posCy = INT_MIN; // 窓の真ん中 (両モードで 1 つ。切り替えても真ん中を動かさない)
     bool    obsOn = false;                 // OBS ブラウザソース
     int     obsPort = 52424;
@@ -118,7 +117,7 @@ static float bodyWU(int arr);
 constexpr int ZOOM_MIN = 50, ZOOM_MAX = 300;         // 拡大率の範囲 (%)
 #define U100 (600.0f / bodyWU(2))                      // 拡大率 100% のときのキー 1 つ分 (96dpi の px。実際の配置の幅 600px)
 static std::vector<int> menuOrderNow(); // メニューの並び (下で決める)
-static void setMenuMode(int m);         // メニューの出し方を変える (下で決める)
+static bool menuShown(int i, bool header); // その物をヘッダー／右クリックに出すか (下で決める)
 static HWND     g_hwnd;
 
 // ---- 出す位置: 新しく開く窓は本体の窓を基準に出す (開いたあとは本体を動かしても付いていかない)
@@ -294,17 +293,11 @@ static void loadSettings() {
     c.chroma = getColor(L"Colors", L"ChromaKey", RGB(0x00, 0xFF, 0x00));
     c.streamTabs = getInt(L"View", L"LayerTabsInStream", 0) != 0;
     c.iconShow = getInt(L"View", L"StateIcons", 1) != 0;
-    c.iconClick = getInt(L"View", L"StateIconClick", 1) != 0;
-    c.iconClickThru = getInt(L"View", L"StateIconClickThrough", 0) != 0;
     c.clickWarn = getInt(L"Notice", L"ClickThroughWarn", 1) != 0;
     g_lastFw = std::clamp(getInt(L"Connection", L"LastFirmware", 1), 0, 2);
     {
-        int legacy = getInt(L"View", L"HeaderItems", -1); // 前の版は項目ごとの選び方だけ持っていた
-        if (legacy > 0) c.hdrMask = (uint32_t)legacy;
-        if (legacy > 0 && getInt(L"View", L"MenuVer", 1) < 2) c.hdrMask |= 1u << 15; // 前の版になかった「読み直す」も初めはヘッダー
         c.posCx = getInt(L"View", L"CenterX", INT_MIN);
         c.posCy = getInt(L"View", L"CenterY", INT_MIN);
-        c.menuMode = std::clamp(getInt(L"View", L"MenuMode", legacy > 0 ? 2 : 0), 0, 2);
         wchar_t b[128];
         GetPrivateProfileStringW(L"View", L"MenuOrder", L"", b, 128, g_ini);
         c.menuOrder.clear();
@@ -315,6 +308,21 @@ static void loadSettings() {
             c.menuOrder.push_back((int)v);
             q = *e == L',' ? e + 1 : e;
         }
+        // 出さない物 (MI_* の番号をコンマで。無ければ全部出す)
+        auto hideList = [&](const wchar_t *key) {
+            unsigned m = 0;
+            GetPrivateProfileStringW(L"View", key, L"", b, 128, g_ini);
+            for (wchar_t *q = b; *q;) {
+                wchar_t *e;
+                long     v = wcstol(q, &e, 10);
+                if (e == q) break;
+                if (v >= 0 && v < 32) m |= 1u << v;
+                q = *e == L',' ? e + 1 : e;
+            }
+            return m;
+        };
+        c.menuHideHdr = hideList(L"MenuHideHeader");
+        c.menuHideCtx = hideList(L"MenuHideRightClick");
     }
     for (int i = 0; i < 4; i++) {
         wchar_t k[16], b[64];
@@ -433,17 +441,19 @@ static void saveSettings(HWND hwnd) {
     putColor(L"Colors", L"ChromaKey", c.chroma);
     putInt(L"View", L"LayerTabsInStream", c.streamTabs);
     putInt(L"View", L"StateIcons", c.iconShow);
-    putInt(L"View", L"StateIconClick", c.iconClick);
-    putInt(L"View", L"StateIconClickThrough", c.iconClickThru);
     putInt(L"Notice", L"ClickThroughWarn", c.clickWarn);
-    putInt(L"View", L"HeaderItems", (int)c.hdrMask);
-    putInt(L"View", L"MenuMode", c.menuMode);
-    putInt(L"View", L"MenuVer", 3);
+    putInt(L"View", L"MenuVer", 4);
     if (c.posCx != INT_MIN) { putInt(L"View", L"CenterX", c.posCx); putInt(L"View", L"CenterY", c.posCy); }
     {
         wstring o;
         for (int v : menuOrderNow()) o += (o.empty() ? L"" : L",") + std::to_wstring(v);
         WritePrivateProfileStringW(L"View", L"MenuOrder", o.c_str(), g_ini);
+        for (int k = 0; k < 2; k++) {
+            wstring s;
+            for (int v : menuOrderNow())
+                if (!menuShown(v, k == 0)) s += (s.empty() ? L"" : L",") + std::to_wstring(v);
+            WritePrivateProfileStringW(L"View", k == 0 ? L"MenuHideHeader" : L"MenuHideRightClick", s.c_str(), g_ini);
+        }
     }
     putInt(L"OBS", L"Enabled", c.obsOn);
     putInt(L"Connection", L"PauseOnOtherApp", c.pauseOnOther);
@@ -623,7 +633,7 @@ static float bodyLH(int mode, int arr) {
 static bool  histOn(int mode) { return mode == 1 && g_set.ms[mode].history; }
 static float bodyWU(int arr) { const geo::Arr &a = geo::ARR[arr]; return a.lw + 2 * a.pad; }
 static float totalWU(int mode, int arr) { return bodyWU(arr) + (histOn(mode) ? HISTW : 0); }
-// ヘッダー (右クリックメニューの代わりに上に並べる。仕様書「右クリックメニュー」)
+// ヘッダーと右クリックに出す物 (同じ物を同じ順で出す。仕様書「ヘッダー」「右クリックのメニュー」)
 enum { MI_CONN, MI_ARR, MI_MODE, MI_HIDEALL, MI_TRANSP, MI_OPACITY, MI_CLICK, MI_ALIAS, MI_HIST, MI_FIND, MI_STATS, MI_SHEET, MI_SETTINGS, MI_EXIT, MI_ZOOM, MI_RELOAD, MI_LOCK, MI_TOP, MI_N };
 static const wchar_t *const MI_NAMES[MI_N] = {L"切断する／再接続する", L"並び", L"モードの切り替え", L"全部隠す", L"透過（配信モード）", L"不透明度（配信モード）",
                                              L"クリックを通す（配信モード）", L"別名称のセット", L"過去のマッピング", L"割り当てで探す（通常モード）",
@@ -652,12 +662,15 @@ static bool menuOrderIsDefault() {
     auto o = menuOrderNow();
     return o.size() == (size_t)MI_NORDER && std::equal(o.begin(), o.end(), MI_DEFORDER);
 }
-// その項目をヘッダーに出すか (固定の物はいつも。設定・終了は別に扱う)
-static bool hdrInMenu(int i) {
-    if (menuFixed(i)) return true;
-    if (menuEnd(i)) return false;
-    int m = g_set.c.menuMode;
-    return m == 0 ? true : m == 1 ? false : ((g_set.c.hdrMask >> i) & 1);
+// その物をヘッダー (header) ／右クリックに出すか。固定の物・設定・終了はいつも出す (消すと設定に戻れなくなるため)
+static bool menuShown(int i, bool header) {
+    if (i < 0 || i >= MI_N || menuFixed(i) || menuEnd(i)) return true;
+    return !(((header ? g_set.c.menuHideHdr : g_set.c.menuHideCtx) >> i) & 1u);
+}
+static bool menuShownAll() {
+    for (int v : MI_DEFORDER)
+        if (!menuShown(v, true) || !menuShown(v, false)) return false;
+    return true;
 }
 // その項目が今のモードで使えるか (配信モードだけ・通常モードだけのものがある)
 static bool menuItemUsable(int i, bool stream) {
@@ -667,13 +680,12 @@ static bool menuItemUsable(int i, bool stream) {
     if ((i == MI_FIND || i == MI_STATS || i == MI_SHEET) && stream) return false;
     return true;
 }
-// ヘッダーの段の高さ (px)。文字は拡大率で変えず Windows のメニューと同じ大きさ (96dpi で 12px) なので、段も px で決める。
+// ヘッダーの段の高さ (px)。文字は拡大率で変えず Windows のメニューより少し大きい決まった大きさ (96dpi で 15px) なので、段も px で決める。
 // 通常モードはヘッダーの段、配信モードはヘッダーが出る所 (黒い板) で、どちらもいつも取る。OBS の絵には入れない
 static UINT  dpiOf(HWND h);
-static float hdrPxFor(UINT dpi) { return g_noHeader ? 0.0f : 31.0f * dpi / 96; }
+static float hdrPxFor(UINT dpi) { return g_noHeader ? 0.0f : 34.1f * dpi / 96; } // 96dpi で 34px (Windows のメニューより少し大きく)
 static float hdrPx() { return hdrPxFor(g_hwnd ? dpiOf(g_hwnd) : 96); }
-static float hdrHU(int) { return 0; } // ヘッダーは U では数えない (hdrPx)
-static float tabsHU(int mode) { (void)mode; return TABH + 0.44f * (STAB_K - 1) + (g_set.c.iconShow ? 0.44f * STAB_K + 0.32f : 0); } // タブの段 (+ 状態アイコンの段)。両モード同じ大きさ
+static float tabsHU(int mode) { (void)mode; return TABH + 0.44f * (STAB_K - 1); } // タブの段 (状態アイコンはタブの右端に入れるので段を足さない)。両モード同じ大きさ
 static float topHU(int mode) { return tabsHU(mode) + (mode == 0 && g_bandOpen() ? 0.62f : 0); }
 static float totalHU(int mode, int arr) { return bodyLH(mode, arr) + 2 * geo::ARR[arr].pad + topHU(mode); }
 static float aspectOf(int mode, int arr) { return totalHU(mode, arr) / totalWU(mode, arr); }
@@ -982,41 +994,16 @@ static void bandX(const Lay &L, float &x0, float &x1, float &y1) {
         x0 = L.X(-0.24f); x1 = L.X(a.lw + 0.24f); y1 = L.oy + 0.3f * u;
     }
 }
-struct IconHit { RectF r; int kind; };
-static std::vector<IconHit> g_iconHits; // 状態アイコン (押すと切り替える)
-// 状態アイコン 1 つ。kind 0 鍵 (ロック) / 1 矢印と点線 (クリックを通す) / 2 重ねた四角 (最前面) / 3 「隠」(全部隠す)。オフはごく薄く
+#include "icons.inc"
+// 状態アイコン 1 つ。kind 0 鍵 (ロック) / 1 矢印と点線 (クリックを通す) / 2 重ねた四角 (最前面) / 3 「隠」(全部隠す)。
+// ヘッダーのボタンと同じ見た目 (オンは橙)。押しても何もしない
 static void paintStateIcon(Graphics &g, int kind, RectF r, bool on) {
-    float s = r.Width, cx = r.X + s / 2, cy = r.Y + s / 2, q = s * 0.5f;
-    fillRound(g, r, s * 0.18f, on ? C_KEY : withA(C_KEY, 0.08f)); // オフもごく薄く塗る (透明のとき、塗っていない所はクリックが素通りするので)
-    strokeRound(g, r, s * 0.18f, on ? C_EDGE : withA(C_EDGE, 0.35f), std::max(1.0f, s * 0.045f));
-    Color c = on ? C_CAP : withA(C_CAP, 0.22f);
-    if (kind == 0) {
-        RectF body(cx - q * 0.42f, cy - q * 0.05f, q * 0.84f, q * 0.6f);
-        fillRound(g, body, q * 0.1f, c);
-        Pen pn(c, q * 0.13f);
-        g.DrawArc(&pn, cx - q * 0.27f, cy - q * 0.55f, q * 0.54f, q * 0.75f, 180, 180);
-        g.DrawLine(&pn, cx - q * 0.27f, cy - q * 0.17f, cx - q * 0.27f, cy - q * 0.02f);
-        g.DrawLine(&pn, cx + q * 0.27f, cy - q * 0.17f, cx + q * 0.27f, cy - q * 0.02f);
-    } else if (kind == 1) {
-        PointF pa[] = {PointF(cx - q * 0.38f, cy - q * 0.6f), PointF(cx - q * 0.38f, cy + q * 0.3f), PointF(cx - q * 0.15f, cy + q * 0.1f),
-                       PointF(cx + q * 0.02f, cy + q * 0.48f), PointF(cx + q * 0.16f, cy + q * 0.42f), PointF(cx - q * 0.01f, cy + q * 0.04f),
-                       PointF(cx + q * 0.3f, cy + q * 0.04f)};
-        Pen pn(c, q * 0.09f);
-        pn.SetLineJoin(LineJoinRound);
-        g.DrawPolygon(&pn, pa, 7);
-        Pen dp(c, q * 0.08f);
-        dp.SetDashStyle(DashStyleDot);
-        g.DrawLine(&dp, cx + q * 0.45f, cy - q * 0.55f, cx + q * 0.45f, cy + q * 0.6f);
-    } else if (kind == 2) {
-        Pen pn(c, q * 0.09f);
-        g.DrawRectangle(&pn, cx - q * 0.5f, cy - q * 0.5f, q * 0.62f, q * 0.62f);
-        SolidBrush b(c);
-        g.FillRectangle(&b, cx - q * 0.12f, cy - q * 0.12f, q * 0.62f, q * 0.62f);
-    } else tx::draw(g, L"隠", cx, cy, s * 0.55f, c, true, 1);
+    static const int IC[4] = {ICN_LOCK, ICN_POINTER, ICN_SQUARES, ICN_HIDE};
+    ChromePal pal; // ヘッダーと同じ決まった色で描く (色タブの色にはしない。オンは橙)
+    paintIconBox(g, r, IC[kind], on);
 }
 static void paintTabs(Graphics &g, const Lay &L, int cw, const Model &m, bool live, int view) {
     g_tabHits.clear();
-    g_iconHits.clear();
     g_followHit = RectF();
     bool  stream = streamMode();
     float k = STAB_K; // タブの大きさは両モードで同じ
@@ -1032,25 +1019,20 @@ static void paintTabs(Graphics &g, const Lay &L, int cw, const Model &m, bool li
         x = std::max(x, bx0 + 0.12f * u);
         right = std::min(right, bx1 - 0.12f * u);
     }
-    // 状態アイコン (タブの上の段の右端。左から クリックを通す・ロック・最前面・全部隠す。ロックは配信モードだけ、クリックを通すは配信モードの透明のときだけ)
-    // オンは普通に、オフはごく薄く出す。ヘッダーを出していなくても本体を見て分かるように。押すと切り替える (設定で止められる)。設定で出さないこともできる
-    if (g_set.c.iconShow) {
-        bool lock = stream && g_set.ms[1].lock;
+    // 状態アイコン (配信モードだけ。タブの右端に 2 行で。並びはヘッダーと同じ: 上 最前面・ロック / 下 全部隠す・クリックを通す)
+    // クリックを通すは透明のときだけ。ヘッダーが出ていないときも本体を見て分かるように。押しても何もしない
+    if (stream && g_set.c.iconShow) {
+        float gp = 0.04f * u * k, cs = (h - gp) / 2, gw = 2 * cs + gp;
+        float ix = right - gw;
         struct Ic { int kind; bool on; };
-        std::vector<Ic> all; // 両モードにある物を右端に置き、配信モードだけの物はその左に足す (足しても最前面・全部隠すは動かない)
-        if (stream && g_set.ms[1].transp) all.push_back({1, g_set.ms[1].clickThru}); // 印からは切れない (オンの間はクリックが素通りする)
-        if (stream) all.push_back({0, g_set.ms[1].lock});
-        all.push_back({2, M().topmost}); all.push_back({3, M().hideAll});
-        float s = h, gap = 0.06f * u, ix = right - all.size() * s - (all.size() - 1) * gap; // 右端にそろえる (配信モードは板の中)
-        for (auto &e : all) {
-            RectF r(ix, y, s, s);
-            paintStateIcon(g, e.kind, r, e.on);
-            bool ok = e.kind != 1 || (g_set.c.iconClickThru && !e.on); // クリックを通すは、設定でオンにしたとき、オフの間だけ押せる (オンにするだけ)
-            if (g_set.c.iconClick && ok && (!lock || e.kind == 0)) g_iconHits.push_back({r, e.kind}); // ロック中は鍵だけ押せる
-            ix += s + gap;
+        std::vector<Ic> all = {{2, M().topmost}, {0, g_set.ms[1].lock}, {3, M().hideAll}};
+        if (g_set.ms[1].transp) all.push_back({1, g_set.ms[1].clickThru});
+        for (size_t i = 0; i < all.size(); i++) {
+            RectF r(ix + (i % 2) * (cs + gp), y + (i / 2) * (cs + gp), cs, cs);
+            paintStateIcon(g, all[i].kind, r, all[i].on);
         }
+        right = ix - 0.12f * u; // タブはアイコンの左まで
     }
-    if (g_set.c.iconShow) y += h + 0.32f * u; // 既定の札と重ならないように空ける
     // タブ: 「1：レイヤー1」。入りきらないときは今のタブだけ名前まで出し、ほかは番号だけ
     float avail = right - x;
     float ts = 0.21f * u * k, pad = 0.16f * u * k, gapw = 0.08f * u * k;
@@ -1087,7 +1069,6 @@ static void paintTabs(Graphics &g, const Lay &L, int cw, const Model &m, bool li
 
 // タブを押したとき: そのレイヤーを見る。有効なレイヤーのタブなら連動に戻す
 // 配信モードの上の段 (ヘッダーとタブ) の左右の端と、板の中まで伸ばした下の端 (px)。本体の板とそろえる
-static bool iconClick(PointF p); // 状態アイコンを押したとき (下で決める)
 static bool tabClick(PointF p) {
     for (auto &t : g_tabHits)
         if (t.r.Contains(p)) {
@@ -2152,11 +2133,11 @@ static void trayAdd(HWND hwnd, HINSTANCE inst) {
     g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     g_nid.uCallbackMessage = WM_TRAY;
     g_nid.hIcon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
-    wcscpy(g_nid.szTip, L"GBC24 Viewer 1.0.0");
+    wcscpy(g_nid.szTip, L"GBC24 Viewer 1.1.0");
     Shell_NotifyIconW(NIM_ADD, &g_nid);
 }
 static void trayTip(Link l) {
-    swprintf(g_nid.szTip, 128, L"GBC24 Viewer 1.0.0 — %ls", linkWord(l));
+    swprintf(g_nid.szTip, 128, L"GBC24 Viewer 1.1.0 — %ls", linkWord(l));
     NOTIFYICONDATAW n = g_nid;
     n.uFlags = NIF_TIP;
     Shell_NotifyIconW(NIM_MODIFY, &n);
@@ -2441,21 +2422,12 @@ static void paintScene(Graphics &g, int cw, int ch) {
     bl::paint(g, cw, ch);
 }
 
-// メニューの出し方を変える (設定から)
-static void setMenuMode(int m) {
-    if (m == g_set.c.menuMode) return;
-    g_set.c.menuMode = m;
-    if (g_set.mode == 0) applySize(g_hwnd);
-    st::changed();
-}
-
-// 右クリックメニュー。固定の物 (切断・並び・配信モード) はいつも上に入れる。ほかはヘッダーに出していない物を設定の一覧の順で
-// (トレイからは全部)。「設定…」「終了」はいつも下に入れる
+// 右クリックメニュー。ヘッダーと同じ物を同じ順で全部入れる (固定の物が上、並べ替えられる物が設定の一覧の順)。
+// 「設定…」「終了」はいつも下に入れる
 static bool g_menuFromTray = false;
 static void showMenu(HWND hwnd, POINT pt) {
     bool vial = false;
     Link link = curLink(&vial);
-    bool all = g_menuFromTray || !IsWindowVisible(hwnd);
     HMENU menu = CreatePopupMenu();
     auto  sep = [&] {
         int n = GetMenuItemCount(menu);
@@ -2469,33 +2441,31 @@ static void showMenu(HWND hwnd, POINT pt) {
         AppendMenuW(menu, MF_STRING, ID_SHOW, L"本体を表示");
         sep();
     }
-    for (int i : MI_FIXED) appendMenuItem(menu, i, link, vial); // 固定の物はヘッダーと右クリックの両方
+    for (int i : MI_FIXED) appendMenuItem(menu, i, link, vial);
     sep();
     for (int i : menuOrderNow())
-        if (all || !hdrInMenu(i)) appendMenuItem(menu, i, link, vial);
+        if (menuShown(i, false)) appendMenuItem(menu, i, link, vial); // 設定で右クリックに出さない物は除く
     sep();
-    AppendMenuW(menu, MF_STRING, ID_SETTINGS, L"設定…"); // 設定・終了は、どの出し方でもいちばん下に入れる
+    AppendMenuW(menu, MF_STRING, ID_SETTINGS, L"設定…"); // 設定・終了はいちばん下
     AppendMenuW(menu, MF_STRING, ID_EXIT, L"終了");
     SetForegroundWindow(hwnd); // メニューの外をクリックしたら閉じるように
+    tipHide();
+    g_inMenu = true;
     TrackPopupMenu(menu, TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nullptr);
+    g_inMenu = false;
     PostMessageW(hwnd, WM_NULL, 0, 0);
     DestroyMenu(menu);
 }
 
-// 状態アイコンを押したとき: その機能を切り替える (メニューと同じ動き)
-static bool iconClick(PointF p) {
-    for (auto &h : g_iconHits)
-        if (h.r.Contains(p)) {
-            static const int ID[4] = {ID_LOCK, ID_CLICKTHRU, ID_TOPMOST, ID_HIDEALL};
-            if (ID[h.kind]) PostMessageW(g_hwnd, WM_COMMAND, ID[h.kind], 0);
-            return true;
-        }
-    return false;
-}
 static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == g_taskbarCreated && g_taskbarCreated) { // エクスプローラーが再起動したらトレイに入れ直す
         Shell_NotifyIconW(NIM_ADD, &g_nid);
         return 0;
+    }
+    if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_NCLBUTTONDOWN || msg == WM_NCRBUTTONDOWN) { // 押したらボタンの名前を消す (離れるまで出さない)
+        tipHide();
+        g_tipBlock = true;
+        GetCursorPos(&g_tipDownPt);
     }
     switch (msg) {
         case WM_CREATE:
@@ -2551,6 +2521,7 @@ static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             DWORD now = GetTickCount();
             if (g_chooseNeeded) { g_chooseNeeded = false; showChooser(); } // 2 台以上つながっている
+            hdrTipTick(hwnd); // ヘッダーのボタンに乗せたときの名前
             if (streamMode()) { // 配信モード: マウスを本体に乗せている間だけ、メニューのラジオとヘッダーを出す
                 POINT cp;
                 RECT  wr;
@@ -2627,8 +2598,6 @@ static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
                 // ヘッダーの上は押せるように
                 if (inHeader(PointF((float)p.x, (float)p.y), layoutFor(rc.right).U)) return HTCLIENT;
-                for (auto &ih : g_iconHits) // 状態アイコン (ロック中も鍵は押せる)
-                    if (ih.r.Contains(PointF((float)p.x, (float)p.y))) return HTCLIENT;
             }
             // 吹き出しを配信に映すときはクリックも受け取る (ドラッグは WM_MOUSEMOVE で見分けて動かす)
             if (streamMode() && hit == HTCLIENT && g_set.ms[1].lock) return HTCAPTION; // ロック中はどこをドラッグしても動かすだけ
@@ -2739,7 +2708,6 @@ static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             if (bl::clickMain(p)) return 0;
-            if (iconClick(p)) return 0;
             for (int i = (int)g_bandHits.size() - 1; i >= 0; i--)
                 if (g_bandHits[i].r.Contains(p)) {
                     auto fn = g_bandHits[i].fn;
@@ -2775,7 +2743,7 @@ static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 g_dragArm = false;
                 ReleaseCapture();
                 PointF p((float)(short)LOWORD(lp), (float)(short)HIWORD(lp));
-                if (!iconClick(p) && !tabClick(p) && !bl::clickMain(p) && !g_set.ms[1].lock) openBalloonAt(p, true);
+                if (!tabClick(p) && !bl::clickMain(p) && !g_set.ms[1].lock) openBalloonAt(p, true);
             }
             return 0;
         case WM_KEYDOWN:
@@ -2947,6 +2915,10 @@ static void dpiAware() {
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int show) {
+    {
+        INITCOMMONCONTROLSEX ic = {sizeof(ic), ICC_WIN95_CLASSES}; // ヘッダーのボタンの名前 (ツールチップ)
+        InitCommonControlsEx(&ic);
+    }
     // 二重起動の防止: 2 つ目は、すでに動いている EXE を前に出して終わる
     HANDLE once = CreateMutexW(nullptr, TRUE, L"Local\\GBC24Viewer_once");
     if (once && GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -3021,10 +2993,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int show) {
     if (g_set.c.obsOn) obs::start(g_set.c.obsPort);
     if (!g_set.guideHidden && !(cmd && (wcsstr(cmd, L"--autostart") || wcsstr(cmd, L"--settings=") || wcsstr(cmd, L"--no-guide")))) showGuide();
     if (cmd && wcsstr(cmd, L"--guide")) showGuide();
+#ifdef GBC24_TEST // 試験・画面写真用。配る EXE には入れない
     if (cmd && wcsstr(cmd, L"--choose-test")) { // 画面写真用: 選ぶ画面
         g_devs = {{L"a", L"USB\\VID_1\\5&1&0&3", L"Vial・ジョイスティック・RP2040・USB ポート 3"}, {L"b", L"USB\\VID_1\\5&1&0&4", L"QMK・トラックボール・RP2040・USB ポート 4"}};
         showChooser();
     }
+#endif
 
     for (int i = 9; i >= 0; i--) { // 画面写真用 (説明書には載せない)
         wchar_t k[24];
@@ -3036,6 +3010,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int show) {
     if (cmd && wcsstr(cmd, L"--band-stats")) bandOpen(2);
     if (cmd && wcsstr(cmd, L"--band-rec")) showRecord(0);
     HANDLE th = CreateThread(nullptr, 0, worker, nullptr, 0, nullptr);
+#ifdef GBC24_TEST // 試験・画面写真用。配る EXE には入れない
     if (cmd && wcsstr(cmd, L"--pack-test")) { // 試験用: 設定をまとめて書き、読み戻して調べる
         Sleep(800);
         std::string d = packSettings(true);
@@ -3046,6 +3021,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int show) {
         wstring     why = checkPack(d, es, hd, bo);
         logError(L"pack-test: " + (why.empty() ? L"OK " + std::to_wstring(es.size()) + L" 個" + (hd ? L"（記録と集計あり）" : L"") : why));
     }
+#endif
+#ifdef GBC24_TEST // 試験・画面写真用。配る EXE には入れない
     if (cmd && wcsstr(cmd, L"--apply-test")) { // 試験用: まとめたものを読み込む (確認なし)
         Sleep(800);
         std::string d;
@@ -3057,11 +3034,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int show) {
         if (why.empty()) applyPack(es, true);
         logError(L"apply-test: " + (why.empty() ? L"OK レイヤー0の名前=" + g_set.c.layerName[0] + L" セット=" + g_sets[g_curSet].name + L" 記録 " + std::to_wstring(g_recs.size()) : why));
     }
+#endif
+#ifdef GBC24_TEST // 試験・画面写真用。配る EXE には入れない
     if (cmd && wcsstr(cmd, L"--sheet-test")) { // 画面写真用: 早見表をデータのフォルダに書き出す
         Sleep(1500);
         sheetWrite(wstring(g_dataDir) + L"\\sheet_test.pdf", true);
         sheetWrite(wstring(g_dataDir) + L"\\sheet_test.png", false);
     }
+#endif
     MSG    msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);

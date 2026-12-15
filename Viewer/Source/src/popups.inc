@@ -164,10 +164,10 @@ static void showGuide() {
         tx::draw(g, L"GBC24 Viewer へようこそ", x, y, 20 * S, pop::TX, true, 0);
         y += 44 * S;
         wstring hk = g_set.c.hkVk[0] ? L"（" + hkText(0) + L"）" : L"";
-        const wstring items[4] = {L"GBC24 を USB でつなぐ", L"設定はヘッダーの「設定」か右クリックから", L"配信するときは配信モードへ" + hk, L"Remap・Vial で割り当てを変えるときは「切断する」"};
+        const wstring items[4] = {L"GBC24 を USB でつなぐ", L"設定はヘッダーの右端の歯車か右クリックから", L"配信するときは配信モードへ" + hk, L"Remap・Vial で割り当てを変えるときは「切断する」"};
         const wstring notes[4] = {L"つなぐと自動で割り当てを読み、押したキーが光ります", L"並び・色・レイヤーとキーの名前・ホットキーなどを変えられます",
                                   L"背景を緑にしてクロマキーで抜くか、透過や OBS のブラウザソースで取り込みます",
-                                  L"ヘッダーの左端にあります。変え終わったら Remap・Vial を閉じて「再接続する」"};
+                                  L"左端の差し込みの絵。変え終わったら Remap・Vial を閉じて、もう一度押す"};
         for (int i = 0; i < 4; i++) {
             circle(g, x + 13 * S, y + 10 * S, 13 * S, pop::AC);
             tx::draw(g, std::to_wstring(i + 1), x + 13 * S, y + 10 * S, 14 * S, pop::ON, true, 1);
@@ -274,7 +274,7 @@ static void showClickWarn() {
             y += 24 * S;
         };
         line(L"本体をクリックしても反応しません（クリックは後ろのアプリに届きます）。", false, pop::TX);
-        line(L"アイコン・ヘッダー・右クリックからは戻せません。", false, pop::TX);
+        line(L"ヘッダー・右クリックからは戻せません。", false, pop::TX);
         y += 8 * S;
         line(L"戻すときは", true, pop::TX);
         if (g_set.c.hkVk[1]) line(L"・ホットキー " + hkText(1), false, pop::TX);

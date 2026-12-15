@@ -155,7 +155,6 @@ static void render() {
     // 本体の窓のための状態を描き換えないように残しておく
     auto parts = g_parts;
     auto tabs = g_tabHits;
-    auto icons = g_iconHits;
     auto bands = g_bandHits;
     int  view = g_viewShown;
     int  badge[4];
@@ -176,7 +175,6 @@ static void render() {
     applyPalette();
     g_parts = parts;
     g_tabHits = tabs;
-    g_iconHits = icons;
     g_bandHits = bands;
     g_viewShown = view;
     memcpy(g_tabBadge, badge, sizeof(badge));

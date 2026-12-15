@@ -1,0 +1,68 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 署名の鍵 (keystore.properties と keystore/ はリポジトリに入れない。なくすと上書きの更新ができなくなる)
+def ksFile = rootProject.file('keystore.properties')
+def ks = new Properties()
+if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
+
+android {
+    namespace 'jp.gbc24.viewer'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'jp.gbc24.viewer'
+        minSdk 24
+        targetSdk 35
+        versionCode 16
+        versionName '1.0.0-android'
+    }
+
+    signingConfigs {
+        release {
+            if (ksFile.exists()) {
+                storeFile rootProject.file(ks['storeFile'])
+                storePassword ks['storePassword']
+                keyAlias ks['keyAlias']
+                keyPassword ks['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ksFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+                maxHeapSize = '2g'
+            }
+        }
+    }
+}
+
+dependencies {
+    // 見た目の確認用 (画面を PNG に描いて確かめる)。アプリ本体には入らない
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}
+
+configurations.configureEach {
+    resolutionStrategy.force 'org.robolectric:nativeruntime-dist-compat:1.0.15'
+}

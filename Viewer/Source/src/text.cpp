@@ -79,6 +79,32 @@ void draw(Graphics &g, const wstring &s, float x, float cy, float size, Color c,
     delete f;
 }
 
+void drawCentered(Graphics &g, const wstring &s, float cx, float cy, float size, Color c, bool bold) {
+    if (s.empty() || size < 1) return;
+    // 字の形の外枠を測る (行の高さや字送りではなく、見えている形の真ん中を合わせる)
+    GraphicsPath p;
+    p.AddString(s.c_str(), (INT)s.size(), g_fam, bold ? FontStyleBold : FontStyleRegular, size, PointF(0, 0), g_fmt);
+    RectF b;
+    p.GetBounds(&b);
+    if (b.Width <= 0 || b.Height <= 0) { draw(g, s, cx, cy, size, c, bold, 1); return; }
+    float left = cx - (b.X + b.Width / 2), top = cy - (b.Y + b.Height / 2);
+    if (g_sink) {
+        GraphicsPath q;
+        q.AddString(s.c_str(), (INT)s.size(), g_fam, bold ? FontStyleBold : FontStyleRegular, size, PointF(left, top), g_fmt);
+        g_sink->fill(q, c);
+        return;
+    }
+    // 字の形をそのまま塗る (DrawString は画素にそろえるときに 1px ずれることがある)
+    Matrix m;
+    m.Translate(left, top);
+    p.Transform(&m);
+    SolidBrush br(c);
+    SmoothingMode sm = g.GetSmoothingMode();
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.FillPath(&br, &p);
+    g.SetSmoothingMode(sm);
+}
+
 float fit(const std::vector<wstring> &lines, float w, float h, float maxpx, bool bold) {
     if (lines.empty()) return maxpx;
     float s = maxpx;
