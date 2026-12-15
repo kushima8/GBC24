@@ -65,7 +65,7 @@ GBC24のケースは3Dプリンタで製造しています。
 - 対応OS：Windows／macOS／iPadOS／Android（iPadはUSB Type-C端子を搭載した機種）
 - 接続：USB Type-C（有線）。専用ドライバーのインストールは不要です。
 - 動作確認済みのソフト：WindowsではAdobe PhotoshopとCLIP STUDIO PAINT、iPadではProcreateとCLIP STUDIO PAINT  
-  macOSでは、購入者の方からCLIP STUDIO PAINTで問題なく動作したとの報告をいただいています。
+  macOSとAndroidでは、購入者の方からCLIP STUDIO PAINTで問題なく動作したとの報告をいただいています。
  
 次の点にご注意ください。
  
@@ -487,16 +487,18 @@ GBC24では、ジョイスティックのモード切替やマウス速度の調
  
 ### GBC24 Viewer（入力表示アプリ）
  
-GBC24の入力（キー・ジョイスティック／トラックボール・ダイヤル）と、今のレイヤーや割り当てを画面に表示するWindows用アプリです。  
-押したキーが光るので、割り当ての確認や、お絵かき配信・ゲーム配信で手元の操作を見せるときにお使いいただけます。
+GBC24の入力（キー・ジョイスティック／トラックボール・ダイヤル）と、今のレイヤーや割り当てを画面に表示するアプリです。  
+押したキーが光るので、割り当ての確認や、お絵かき配信・ゲーム配信で手元の操作を見せるときにお使いいただけます。  
+Windows版・Android版・ブラウザ版の3つがあります。
  
-- 対応環境：Windows 10・11（64ビット）
+| 種類 | 対応環境 | 入手先 | 説明書 |
+|---|---|---|---|
+| Windows版 | Windows 10・11（64ビット） | [Releases](https://github.com/kushima8/GBC24/releases) | [GBC24 Viewer 説明書](../Viewer/Manual/GBC24Viewer_説明書.md) |
+| Android版 | Android 7.0以降（USB機器をつなげる端末） | [Releases](https://github.com/kushima8/GBC24/releases) | [GBC24 Viewer Android版 説明書](../Viewer/Android/Manual/GBC24Viewer_Android版_説明書.md) |
+| ブラウザ版 | PCのChromeまたはEdge | [https://kushima8.github.io/gbc24_viewer/](https://kushima8.github.io/gbc24_viewer/) | インストール不要。ページを開いて使います |
+ 
 - 入力表示に対応した最新版のファームウェアが必要です（「[2. ファームウェアを最新版に更新](#2-ファームウェアを最新版に更新)」参照）。
-- Remapでキー割り当てを変更するときは、先にGBC24 Viewerの「切断する」を押してください。
- 
-ダウンロードは[Releases](https://github.com/kushima8/GBC24/releases)から、使い方は下記の説明書をご覧ください。
- 
-[GBC24 Viewer 説明書](../Viewer/Manual/GBC24Viewer_説明書.md)
+- Remapでキー割り当てを変更するときは、先にGBC24 Viewerを止めてください（Windows版は「切断する」を押す、ブラウザ版はページを閉じる）。
  
 ## トラックボール換装について
  

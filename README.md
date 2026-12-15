@@ -39,6 +39,15 @@ Modular Shortcut Keyboard
 [追加キーコード一覧（日本語）](Documents/addition_keycode.md)<br>
 [ファームウェア書き込み（更新）マニュアル（日本語）](Documents/GBC24_ファームウェア書き込みマニュアル.md)
 
+## GBC24 Viewer（入力表示アプリ）
+
+GBC24 の入力（キー・ジョイスティック／トラックボール・ダイヤル）と、今のレイヤーや割り当てを画面に表示するアプリです。<br>
+割り当ての確認や、お絵かき配信・ゲーム配信で手元の操作を見せるときに使えます。
+
+- Windows 版：[Releases](https://github.com/kushima8/GBC24/releases) からダウンロード（[説明書](Viewer/Manual/GBC24Viewer_説明書.md)）
+- Android 版：[Releases](https://github.com/kushima8/GBC24/releases) からダウンロード（[説明書](Viewer/Android/Manual/GBC24Viewer_Android版_説明書.md)）
+- ブラウザ版：[https://kushima8.github.io/gbc24_viewer/](https://kushima8.github.io/gbc24_viewer/)（Chrome・Edge。インストール不要）
+
 ## ライセンス
 
 - PCB・STEP・STL・SVG・ドキュメントなど：CC BY-NC-SA 4.0（[LICENSE](LICENSE)）
