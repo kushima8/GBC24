@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="android:Theme.Material">
+        <item name="android:colorPrimary">#202124</item>
+        <item name="android:colorPrimaryDark">#16181B</item>
+        <item name="android:colorAccent">#FFB000</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:navigationBarColor">#202124</item>
+    </style>
+</resources>

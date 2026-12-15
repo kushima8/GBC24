@@ -314,7 +314,7 @@ static void copyDiagnostics(HWND owner) {
     EnterCriticalSection(&g_lock);
     m = g_model;
     LeaveCriticalSection(&g_lock);
-    wstring s = L"GBC24 Viewer 1.0.0\r\n";
+    wstring s = L"GBC24 Viewer 1.1.0\r\n";
     typedef LONG(WINAPI * RtlGetVersionF)(OSVERSIONINFOW *);
     OSVERSIONINFOW ov = {sizeof(ov)};
     if (auto f = (RtlGetVersionF)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion")) f(&ov);

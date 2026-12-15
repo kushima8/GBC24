@@ -1,0 +1,14 @@
+GBC24 Viewer（Android 版）— 第三者のソフトウェアのライセンス / Third-party notices
+
+GBC24 Viewer（Android 版）は、GBC24 Viewer（PC 版、Viewer/Source）を Android 用に移植したものです。
+本体とそのソースは CC BY-NC-SA 4.0 です（LICENSE）。
+GBC24 Viewer (Android) is an adaptation of GBC24 Viewer (PC, Viewer/Source), ported to Android.
+It is licensed under CC BY-NC-SA 4.0 (see LICENSE).
+
+ただし、次のものは GBC24 Viewer の一部ではなく、それぞれのライセンスに従います。
+The following components are not covered by that license and remain under their own licenses.
+
+1. Noto Sans JP（APK に入れているフォント。名前を「GBC24 Noto Sans JP」に変えています）
+   Copyright © 2014-2021 Adobe (http://www.adobe.com/). Noto is a trademark of Google Inc.
+   SIL Open Font License, Version 1.1 — 全文は OFL.txt / full text in OFL.txt
+   （APK の中では assets/licenses/OFL.txt。アプリの「このアプリについて」から開けます）
