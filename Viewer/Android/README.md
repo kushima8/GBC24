@@ -12,7 +12,7 @@ GBC24 で押したキーを、Android のスマホやタブレットの画面に
 
 ## ダウンロードとインストール
 
-1. このフォルダの [`GBC24Viewer-android-1.0.0.apk`](GBC24Viewer-android-1.0.0.apk) を端末に入れて、ファイルを開きます。
+1. [Releases](https://github.com/kushima8/GBC24/releases) か、このフォルダの [`GBC24Viewer-android-1.0.0.apk`](GBC24Viewer-android-1.0.0.apk) を端末に入れて、ファイルを開きます。
 2. 「提供元不明のアプリ」と出たら、そのアプリからのインストールを許可します。
 3. 「インストール」を押します。
 

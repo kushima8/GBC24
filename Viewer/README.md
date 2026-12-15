@@ -3,6 +3,9 @@
 GBC24 の入力（キー・ジョイスティック／トラックボール・ダイヤル）と、今のレイヤーや割り当てを画面に出す Windows 用アプリです。  
 押したキーが光るので、配信の画面に載せたり、自分で割り当てを確かめたりするのに使えます。
 
+Android のスマホやタブレットで使う Android 版は、[Android](Android) フォルダにあります。  
+インストールなしで使えるブラウザ版（Chrome・Edge）は、[https://kushima8.github.io/gbc24_viewer/](https://kushima8.github.io/gbc24_viewer/) で開けます。
+
 ## 対応環境
 
 - Windows 10・11（64 ビット）
@@ -12,7 +15,7 @@ GBC24 の入力（キー・ジョイスティック／トラックボール・�
 
 ## ダウンロード
 
-[Releases](https://github.com/kushima8/GBC24/releases) から `GBC24Viewer_1.0.0.zip` をダウンロードして、好きなフォルダに展開してください。  
+[Releases](https://github.com/kushima8/GBC24/releases) から `GBC24Viewer_1.1.0.zip` をダウンロードして、好きなフォルダに展開してください。  
 インストールはいりません。`GBC24Viewer.exe` を起動するだけで使えます。
 
 ## 使い方
@@ -25,6 +28,7 @@ GBC24 の入力（キー・ジョイスティック／トラックボール・�
 |---|---|
 | [Manual](Manual) | 説明書（画像は `Manual/images`） |
 | [Source](Source) | ソース一式 |
+| [Android](Android) | Android 版（APK・説明書・ソース） |
 
 ## ビルド（ソースから作る場合）
 
