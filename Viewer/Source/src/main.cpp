@@ -1656,7 +1656,7 @@ static void collectHistory(const Model &m, bool live, DWORD now, int layer, bool
             const geo::Arr &a0 = geo::ARR[0];
             int r = a0.cross[d - 1].r, c = a0.cross[d - 1].c; // 1 ↑ 2 → 3 ↓ 4 ←
             if (hide || isHid(layer, hidBit(r, c))) pushPos(posText(r, c), now);
-            else pushHist(aliasText(codeAt(r, c)), L"", now);
+            else pushHist(aliasText(m, codeAt(r, c)), L"", now);
         }
     // タップダンス: 終わったとき (ファームが状態を消したとき) に、最後の候補で 1 件
     bool act = st.tdIndex != 0;
