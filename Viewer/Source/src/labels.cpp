@@ -247,22 +247,23 @@ static const wchar_t *const FLICK_CHAR[2][FLICK_COUNT][5] = {
     {{L"あ", L"い", L"う", L"え", L"お"}, {L"か", L"き", L"く", L"け", L"こ"}, {L"さ", L"し", L"す", L"せ", L"そ"}, {L"た", L"ち", L"つ", L"て", L"と"},
      {L"な", L"に", L"ぬ", L"ね", L"の"}, {L"は", L"ひ", L"ふ", L"へ", L"ほ"}, {L"ま", L"み", L"む", L"め", L"も"}, {L"や", L"（", L"ゆ", L"）", L"よ"},
      {L"ら", L"り", L"る", L"れ", L"ろ"}, {nullptr, nullptr, nullptr, nullptr, nullptr}, {L"わ", L"を", L"ん", L"ー", L"〜"}, {L"、", L"。", L"？", L"！", L"…"}},
-    {{L"@", L"-", L"_", L"/", L"1"}, {L"a", L"b", L"c", L"", L"2"}, {L"d", L"e", L"f", L"", L"3"}, {L"g", L"h", L"i", L"", L"4"},
-     {L"j", L"k", L"l", L"", L"5"}, {L"m", L"n", L"o", L"", L"6"}, {L"p", L"q", L"r", L"s", L"7"}, {L"t", L"u", L"v", L"", L"8"},
-     {L"w", L"x", L"y", L"z", L"9"}, {nullptr, nullptr, nullptr, nullptr, nullptr}, {L"'", L"\"", L":", L";", L"0"}, {L".", L",", L"?", L"!", L""}},
+    {{L"@", L"-", L"_", L"/", L"1"}, {L"A", L"B", L"C", L"", L"2"}, {L"D", L"E", L"F", L"", L"3"}, {L"G", L"H", L"I", L"", L"4"},
+     {L"J", L"K", L"L", L"", L"5"}, {L"M", L"N", L"O", L"", L"6"}, {L"P", L"Q", L"R", L"S", L"7"}, {L"T", L"U", L"V", L"", L"8"},
+     {L"W", L"X", L"Y", L"Z", L"9"}, {nullptr, nullptr, nullptr, nullptr, nullptr}, {L"'", L"\"", L":", L";", L"0"}, {L".", L",", L"?", L"!", L""}},
 };
 
 wstring flickRowName(int i, bool alpha) { return FLICK_ROW[alpha ? 1 : 0][i]; }
 
-// 倒していない間 (dir が 0 以下) は、倒さない・左・上・右・下の 5 文字を flick に入れる (キーの中央と四方に書く)。
-// 倒している間は、その方向で入力される文字を大きく、行の名前を小さく下に書く
+// 押していない間 (dir = -1) は、倒さない・左・上・右・下の 5 文字を flick に入れる (キーの中央と四方に書く)。英字は大文字で書く。
+// 押している間 (dir = 0 倒していない / 1 上 / 2 右 / 3 下 / 4 左) は、いま選んでいる文字だけを大きく書き、倒している方向を flickDir に入れる (その側に三角を描く)。
+// 文字がない方向に倒しているときは、選んでいる文字がないので、押していない間と同じ 5 文字にする
 Lbl flickLabel(int i, bool alpha, int dir) {
     Lbl l;
     const wchar_t *const *chars = FLICK_CHAR[alpha ? 1 : 0][i];
     wstring row = flickRowName(i, alpha);
     if (!chars[0]) { l.main = {row}; return l; } // ゛゜小 / a⇔A
-    const wchar_t *ch = dir > 0 ? chars[(dir & 3) + 1] : L""; // ファームと同じ並べ替え (上 2 / 右 3 / 下 4 / 左 1)
-    if (ch[0]) { l.main = {ch}; l.sub = {row}; return l; }
+    const wchar_t *ch = dir > 0 ? chars[(dir & 3) + 1] : dir == 0 ? chars[0] : L""; // ファームと同じ並べ替え (上 2 / 右 3 / 下 4 / 左 1)
+    if (ch[0]) { l.main = {ch}; l.flickDir = dir; return l; }
     l.main = {chars[0]};
     l.flick.assign(chars, chars + 5);
     return l;

@@ -720,6 +720,25 @@ static void fillRound(Graphics &g, RectF r, float rad, Color fill) {
     SolidBrush b(fill);
     g.FillPath(&b, &p);
 }
+// 倒している方向の印: キーの中央から、倒した側の辺へ開く明るい三角 (角はキーの丸みに合わせる)
+static void flickMark(Graphics &g, RectF r, float rad, int dir, float a) {
+    bool  ud = dir & 1; // 1 上 / 2 右 / 3 下 / 4 左
+    float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+    float hw = (ud ? r.Width : r.Height) / 2 - rad, hd = (ud ? r.Height : r.Width) / 2 - rad;
+    PointF pt[11];
+    pt[0] = PointF(cx, cy);
+    for (int i = 0; i < 10; i++) {
+        float t = (i < 5 ? 45 + i * 11.25f : 90 - (i - 5) * 11.25f) * 3.14159265f / 180;
+        float s = (hw + rad * cosf(t)) * (i < 5 ? -1 : 1), n = hd + rad * sinf(t);
+        pt[i + 1] = dir == 1 ? PointF(cx + s, cy - n) : dir == 2 ? PointF(cx + n, cy + s) : dir == 3 ? PointF(cx - s, cy + n) : PointF(cx - n, cy - s);
+    }
+    GraphicsPath p;
+    p.AddPolygon(pt, 11);
+    Color fill((BYTE)(158 * a), 255, 255, 255);
+    if (tx::g_sink) { tx::g_sink->fill(p, fill); return; }
+    SolidBrush b(fill);
+    g.FillPath(&b, &p);
+}
 static void strokeRound(Graphics &g, RectF r, float rad, Color col, float w, bool dash = false) {
     GraphicsPath p;
     roundRect(p, r, rad);
@@ -821,6 +840,7 @@ static void drawKey(Graphics &g, const Lay &L, float x, float y, float w, float 
     }
     if (k.blink) strokeRound(g, r, rad, C_ACC2, 0.07f * u);
     if (k.hide) return; // 押したことだけ光らせ、文字と TD の印は出さない
+    if (l.flickDir > 0) flickMark(g, r, rad, l.flickDir, a);
     float fw = w * u - 2 * gp - 2 * KPAD * u, fh = std::min(h, 1.0f) * u - 2 * gp - 2 * KPAD * u;
     float fx = r.X + (r.Width - fw) / 2, fy = r.Y + (r.Height - fh) / 2;
     if (l.td || l.alias) { // 上の縁の札 (TD・別名) に文字が重ならないよう、札の下から書く
@@ -929,11 +949,11 @@ static TdDef tdOf(const Model &m, uint16_t kc) {
 static Lbl labelOfCode(const Model &m, uint16_t kc) {
     int f = flickIndex(m, kc);
     if (f >= 0) {
-        // 倒している間は、別名称があっても、いま入力される文字を出す (゛゜小 は倒さないので名前のまま)
+        // 押している間は、別名称があっても、いま選んでいる文字を出す (゛゜小 は倒さないので名前のまま)
         const State &st = m.st;
         bool held = st.flickKey == f + 1 && f != FLICK_MARK;
         Lbl  l = flickLabel(f, st.flickAlpha, held ? st.flickDir : -1);
-        return held && st.flickDir > 0 ? l : withAlias(kc, l);
+        return held ? l : withAlias(kc, l);
     }
     TdDef td = tdOf(m, kc);
     return withAlias(kc, keyLabel(kc, &td));

@@ -292,11 +292,11 @@ public class ViewerView extends View {
     Labels.Lbl labelOfCode(Model m, int kc) {
         int f = flickIndex(m, kc);
         if (f >= 0) {
-            // 倒している間は、別名称があっても、いま入力される文字を出す (゛゜小 は倒さないので名前のまま)
+            // 押している間は、別名称があっても、いま選んでいる文字を出す (゛゜小 は倒さないので名前のまま)
             Proto.State st = m.st;
             boolean held = st.flickKey == f + 1 && f != Labels.FLICK_MARK;
             Labels.Lbl l = Labels.flickLabel(f, st.flickAlpha, held ? st.flickDir : -1);
-            return held && st.flickDir > 0 ? l : withAlias(kc, l);
+            return held ? l : withAlias(kc, l);
         }
         return withAlias(kc, Labels.keyLabel(kc, m.tdOf(kc)));
     }
@@ -330,6 +330,27 @@ public class ViewerView extends View {
         Txt.draw(g, "隠", b.centerX(), b.centerY(), size * 0.72f, C_ON, true, 1);
     }
 
+    /** 倒している方向の印: キーの中央から、倒した側の辺へ開く明るい三角 (角はキーの丸みに合わせる) */
+    private void flickMark(Canvas g, RectF r, float rad, int dir, float a) {
+        boolean ud = (dir & 1) != 0; // 1 上 / 2 右 / 3 下 / 4 左
+        float cx = r.centerX(), cy = r.centerY();
+        float hw = (ud ? r.width() : r.height()) / 2 - rad, hd = (ud ? r.height() : r.width()) / 2 - rad;
+        Path p = new Path();
+        p.moveTo(cx, cy);
+        for (int i = 0; i < 10; i++) {
+            double t = Math.toRadians(i < 5 ? 45 + i * 11.25 : 90 - (i - 5) * 11.25);
+            float s = (hw + rad * (float) Math.cos(t)) * (i < 5 ? -1 : 1), n = hd + rad * (float) Math.sin(t);
+            if (dir == 1) p.lineTo(cx + s, cy - n);
+            else if (dir == 2) p.lineTo(cx + n, cy + s);
+            else if (dir == 3) p.lineTo(cx - s, cy + n);
+            else p.lineTo(cx - n, cy - s);
+        }
+        p.close();
+        fp.setColor(Color.argb((int) (158 * a), 255, 255, 255));
+        fp.setShader(null);
+        g.drawPath(p, fp);
+    }
+
     private void drawKey(Canvas g, Lay L, float x, float y, float w, float h, Labels.Lbl l, Labels.Lbl under, KeyLook k, boolean shadow) {
         float u = L.U, gp = GAP * u;
         RectF r = new RectF(L.X(x) + gp, L.Y(y) + gp, L.X(x) + w * u - gp, L.Y(y) + h * u - gp);
@@ -344,6 +365,7 @@ public class ViewerView extends View {
         }
         if (k.blink) strokeRound(g, r, rad, C_ACC2, 0.07f * u, false);
         if (k.hide) return;
+        if (l.flickDir > 0) flickMark(g, r, rad, l.flickDir, a);
         float fw = w * u - 2 * gp - 2 * KPAD * u, fh = Math.min(h, 1f) * u - 2 * gp - 2 * KPAD * u;
         float fx = r.left + (r.width() - fw) / 2, fy = r.top + (r.height() - fh) / 2;
         if (l.td || l.alias) {

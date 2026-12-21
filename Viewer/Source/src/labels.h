@@ -13,6 +13,7 @@ struct Lbl {
     bool td = false;                                  // タップダンス (上の縁に TD の印)
     bool alias = false;                               // main が別名称 (改行がなければ、大きく書けるときだけ 2 行に折る)
     std::vector<wstring> flick;                       // フリック入力の行キー: 倒さない・左・上・右・下の 5 文字 (キーの中央と四方に書く)。空なら使わない
+    int                  flickDir = 0;                // フリック入力で倒している方向 (1 上 / 2 右 / 3 下 / 4 左。0 = なし)
 };
 
 extern bool g_labelsJis;                               // 記号キーを JIS の刻印で出す
