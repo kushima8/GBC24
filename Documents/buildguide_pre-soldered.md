@@ -41,7 +41,7 @@
  
 次の点にご注意ください。
  
-- キーの割り当ての変更とファームウェアの更新には、ChromeまたはEdgeが使えるPC（Windows／macOS）が必要です。  
+- キー配置の変更とファームウェアの更新には、ChromeまたはEdgeが使えるPC（Windows／macOS）が必要です。  
   iPadやスマートフォンだけでは変更できません。
 - ジョイスティックをゲームパッドとして使えるのは、Windowsのみです（DirectInput方式。XInputには対応していません）。
  
