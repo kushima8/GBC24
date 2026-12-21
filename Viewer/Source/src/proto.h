@@ -52,6 +52,9 @@ struct State {
     // ジョイスティック構成
     uint8_t  joyMode = 0, joyCal = 0, joyDir = 0;
     uint16_t joyRawX = 0, joyRawY = 0;
+    // フリック入力 (情報の flick が立っているファームだけ。それ以外は 0 のまま)
+    bool     flickAlpha = false;          // 英字 (false = かな)
+    uint8_t  flickKey = 0, flickDir = 0;  // 押している行キー + 1 (0 = なし。User 0 が 1) / 倒している方向 (0 なし / 1 上 / 2 右 / 3 下 / 4 左)
     // トラックボール構成
     bool     tbScroll = false, tbAmlEnabled = false, tbHaveBall = false;
     uint16_t tbTotalX = 0, tbTotalY = 0;
@@ -83,6 +86,9 @@ inline void parseState(const uint8_t *r, State &s) {
         s.joyDir = r[17];
         s.joyRawX = le16(r + 18);
         s.joyRawY = le16(r + 20);
+        s.flickAlpha = (r[15] & 0x80) != 0;
+        s.flickDir = (r[15] >> 4) & 0x07;
+        s.flickKey = r[15] & 0x0F;
     } else if (s.pointing == Pointing::Trackball) {
         s.tbScroll = (r[16] & 1) != 0;
         s.tbAmlEnabled = (r[16] & 2) != 0;
@@ -148,6 +154,7 @@ struct Info {
     Pointing pointing = Pointing::None;
     uint8_t  mcu = 0xFF; // 0 ATmega32U4 / 1 RP2040
     bool     oled = false, tapDance = false, oneShot = false, aml = false;
+    bool     flick = false; // フリック入力に対応したファーム (状態の [15] を返す)
     uint8_t  year = 0, month = 0, day = 0, hour = 0, minute = 0;
     // ジョイスティック構成
     uint8_t  speedMin = 1, speedMax = 50, speedStep = 5, speedDefault = 15;
@@ -170,6 +177,7 @@ inline void parseInfo(const uint8_t *r, Info &i) {
     i.tapDance = (r[6] & 2) != 0;
     i.oneShot = (r[6] & 4) != 0;
     i.aml = (r[6] & 8) != 0;
+    i.flick = (r[6] & 0x10) != 0;
     i.year = r[7]; i.month = r[8]; i.day = r[9]; i.hour = r[10]; i.minute = r[11];
     if (i.pointing == Pointing::Joystick) {
         i.speedMin = r[12]; i.speedMax = r[13]; i.speedStep = r[14]; i.speedDefault = r[15];

@@ -283,7 +283,23 @@ public class ViewerView extends View {
         return Labels.keyText(kc);
     }
 
-    Labels.Lbl labelOfCode(Model m, int kc) { return withAlias(kc, Labels.keyLabel(kc, m.tdOf(kc))); }
+    /** フリック入力の行キー (User 0〜11) なら何番目か。対応していないファームや、ほかのキーなら -1 */
+    private static int flickIndex(Model m, int kc) {
+        if (!m.info.valid || !m.info.flick || kc < Labels.FLICK_FIRST || kc >= Labels.FLICK_FIRST + Labels.FLICK_COUNT) return -1;
+        return kc - Labels.FLICK_FIRST;
+    }
+
+    Labels.Lbl labelOfCode(Model m, int kc) {
+        int f = flickIndex(m, kc);
+        if (f >= 0) {
+            // 倒している間は、別名称があっても、いま入力される文字を出す (゛゜小 は倒さないので名前のまま)
+            Proto.State st = m.st;
+            boolean held = st.flickKey == f + 1 && f != Labels.FLICK_MARK;
+            Labels.Lbl l = Labels.flickLabel(f, st.flickAlpha, held ? st.flickDir : -1);
+            return held && st.flickDir > 0 ? l : withAlias(kc, l);
+        }
+        return withAlias(kc, Labels.keyLabel(kc, m.tdOf(kc)));
+    }
 
     /** 表示するレイヤーでのラベル。透過なら下のレイヤーで効く割り当てを under に入れる */
     private Labels.Lbl[] labelAt(Model m, int layer, int r, int c) {
@@ -336,7 +352,16 @@ public class ViewerView extends View {
         }
         int tc = k.lit ? C_ON : (k.dim ? C_DIM : C_TEXT);
         if (k.faint) a *= 0.45f;
-        if (l.kind == Labels.Lbl.TRANS) {
+        if (l.flick != null) {
+            // フリック入力の行キー: 中央に「倒さない」の文字、左・上・右・下の端に、その方向へ倒したときの文字
+            float big = 0.28f * u, small = 0.20f * u, off = 0.15f * u;
+            int sc = withA(k.lit ? C_ON : C_DIM, a);
+            Txt.draw(g, l.flick[0], r.centerX(), r.centerY(), big, withA(tc, a), true, 1);
+            Txt.draw(g, l.flick[1], r.left + off, r.centerY(), small, sc, true, 1);
+            Txt.draw(g, l.flick[2], r.centerX(), r.top + off, small, sc, true, 1);
+            Txt.draw(g, l.flick[3], r.right - off, r.centerY(), small, sc, true, 1);
+            Txt.draw(g, l.flick[4], r.centerX(), r.bottom - off, small, sc, true, 1);
+        } else if (l.kind == Labels.Lbl.TRANS) {
             if (under != null) Txt.label(g, under, fx, fy, fw, fh, KMAX * u, withA(k.lit ? C_ON : C_DIM, a * (k.lit ? 1f : 0.7f)));
         } else if (l.kind == Labels.Lbl.NONE) {
             Txt.label(g, l, fx, fy, fw, fh, KMAX * u * 0.8f, withA(k.lit ? C_ON : C_DIM, a));

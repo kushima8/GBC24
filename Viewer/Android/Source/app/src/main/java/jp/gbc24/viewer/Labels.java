@@ -14,11 +14,13 @@ public final class Labels {
         public List<String> top = new ArrayList<>(), main = new ArrayList<>(), sub = new ArrayList<>();
         public int kind = NORMAL;
         public boolean td, alias;
+        /** フリック入力の行キー: 倒さない・左・上・右・下の 5 文字 (キーの中央と四方に書く)。null なら使わない */
+        public String[] flick;
 
         public Lbl copy() {
             Lbl l = new Lbl();
             l.top = new ArrayList<>(top); l.main = new ArrayList<>(main); l.sub = new ArrayList<>(sub);
-            l.kind = kind; l.td = td; l.alias = alias;
+            l.kind = kind; l.td = td; l.alias = alias; l.flick = flick;
             return l;
         }
     }
@@ -59,6 +61,7 @@ public final class Labels {
         {"マウス速度－", "Joy Spd-"}, {"デッドゾーン＋", "Joy DZ+"}, {"デッドゾーン－", "Joy DZ-"},
         {"デッドゾーン初期化", "Joy DZRst"}, {"設定を表示", "Config Show"}, {"キャリブレーション", "Joy Calib"},
         {"斜め入力切替", "Joy Diag"}, {"斜めしきい値＋", "Joy T+"}, {"斜めしきい値－", "Joy T-"}, {"斜めしきい値\n初期化", "Joy TRst"},
+        {"かな⇔英字", "Flick あa"},
     };
 
     private static Object[] findJp(int kc) {
@@ -148,6 +151,41 @@ public final class Labels {
         l.main.clear();
         for (String part : m.split("\n", -1)) l.main.add(part);
         if (sub != null && !sub.isEmpty()) { l.sub.clear(); l.sub.add(sub); }
+    }
+
+    // ============================================================ フリック入力 (行キーは User 0〜11。ファームの flick_sym・flick_out と同じ並び)
+
+    public static final int FLICK_FIRST = 0x7E40, FLICK_COUNT = 12, FLICK_MARK = 9;
+    private static final String[][] FLICK_ROW = {
+        {"あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "゛゜小", "わ", "、。?!"},
+        {"@-_/", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "a⇔A", "'\":;", ".,?!"},
+    };
+    /** 倒さない / 左 / 上 / 右 / 下 の順。"" はその方向に何もない。null の行 (゛゜小 / a⇔A) は倒す文字がない */
+    private static final String[][][] FLICK_CHAR = {
+        {{"あ", "い", "う", "え", "お"}, {"か", "き", "く", "け", "こ"}, {"さ", "し", "す", "せ", "そ"}, {"た", "ち", "つ", "て", "と"},
+         {"な", "に", "ぬ", "ね", "の"}, {"は", "ひ", "ふ", "へ", "ほ"}, {"ま", "み", "む", "め", "も"}, {"や", "（", "ゆ", "）", "よ"},
+         {"ら", "り", "る", "れ", "ろ"}, null, {"わ", "を", "ん", "ー", "〜"}, {"、", "。", "？", "！", "…"}},
+        {{"@", "-", "_", "/", "1"}, {"a", "b", "c", "", "2"}, {"d", "e", "f", "", "3"}, {"g", "h", "i", "", "4"},
+         {"j", "k", "l", "", "5"}, {"m", "n", "o", "", "6"}, {"p", "q", "r", "s", "7"}, {"t", "u", "v", "", "8"},
+         {"w", "x", "y", "z", "9"}, null, {"'", "\"", ":", ";", "0"}, {".", ",", "?", "!", ""}},
+    };
+
+    /** フリック入力の行キーの名前 (i = 0〜11、alpha = 英字か) */
+    public static String flickRowName(int i, boolean alpha) { return FLICK_ROW[alpha ? 1 : 0][i]; }
+
+    /** フリック入力の行キーに書く形。
+     *  倒していない間 (dir が 0 以下) は、倒さない・左・上・右・下の 5 文字を flick に入れる (キーの中央と四方に書く)。
+     *  倒している間 (dir = 1 上 / 2 右 / 3 下 / 4 左) は、その方向で入力される文字を大きく、行の名前を小さく下に書く */
+    public static Lbl flickLabel(int i, boolean alpha, int dir) {
+        Lbl l = new Lbl();
+        String row = flickRowName(i, alpha);
+        String[] chars = FLICK_CHAR[alpha ? 1 : 0][i];
+        if (chars == null) { one(l, row, null); return l; }          // ゛゜小 / a⇔A
+        String ch = dir > 0 ? chars[(dir & 3) + 1] : "";             // ファームと同じ並べ替え (上 2 / 右 3 / 下 4 / 左 1)
+        if (!ch.isEmpty()) { one(l, ch, row); return l; }
+        one(l, chars[0], null);
+        l.flick = chars;
+        return l;
     }
 
     /** キーの上に書く形 */

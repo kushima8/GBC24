@@ -829,7 +829,17 @@ static void drawKey(Graphics &g, const Lay &L, float x, float y, float w, float 
     }
     Color tc = k.lit ? C_ON : (k.dim ? C_DIM : C_TEXT);
     if (k.faint) a *= 0.45f;
-    if (l.kind == Lbl::Trans) {
+    if (!l.flick.empty()) {
+        // フリック入力の行キー: 中央に「倒さない」の文字、左・上・右・下の端に、その方向へ倒したときの文字
+        float big = 0.28f * u, small = 0.20f * u, off = 0.15f * u;
+        float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+        Color sc = withA(k.lit ? C_ON : C_DIM, a);
+        tx::draw(g, l.flick[0], cx, cy, big, withA(tc, a), true, 1);
+        tx::draw(g, l.flick[1], r.X + off, cy, small, sc, true, 1);
+        tx::draw(g, l.flick[2], cx, r.Y + off, small, sc, true, 1);
+        tx::draw(g, l.flick[3], r.GetRight() - off, cy, small, sc, true, 1);
+        tx::draw(g, l.flick[4], cx, r.GetBottom() - off, small, sc, true, 1);
+    } else if (l.kind == Lbl::Trans) {
         if (under) tx::label(g, *under, fx, fy, fw, fh, KMAX * u, withA(k.lit ? C_ON : C_DIM, a * (k.lit ? 1.0f : 0.7f)));
     } else if (l.kind == Lbl::None) {
         tx::label(g, l, fx, fy, fw, fh, KMAX * u * 0.8f, withA(k.lit ? C_ON : C_DIM, a));
@@ -887,6 +897,17 @@ static wstring aliasText(uint16_t kc) {
     }
     return keyText(kc);
 }
+// フリック入力の行キー (User 0〜11) なら何番目か。対応していないファームや、ほかのキーなら -1
+static int flickIndex(const Model &m, uint16_t kc) {
+    if (!m.info.valid || !m.info.flick || kc < FLICK_FIRST || kc >= FLICK_FIRST + FLICK_COUNT) return -1;
+    return kc - FLICK_FIRST;
+}
+// 履歴に積む 1 行の名前。フリック入力の行キーは、別名称がなければ行の名前 (今が かな か英字かで変わる)
+static wstring aliasText(const Model &m, uint16_t kc) {
+    int f = flickIndex(m, kc);
+    if (f >= 0 && !aliasOf(kc)) return flickRowName(f, m.st.flickAlpha);
+    return aliasText(kc);
+}
 // aliasText に、長押しのキー (Mod-Tap・Layer-Tap) は長押しの方も付けた 1 行 (例「A（長押し Shift）」「X（長押し L2）」)。別名称があればそのまま
 static wstring aliasTextHold(uint16_t kc) {
     wstring t = aliasText(kc);
@@ -904,28 +925,35 @@ static TdDef tdOf(const Model &m, uint16_t kc) {
     return d;
 }
 
+// キーコードから、キーの上に書く形を作る (別名称・フリック入力の行キーを含む)
+static Lbl labelOfCode(const Model &m, uint16_t kc) {
+    int f = flickIndex(m, kc);
+    if (f >= 0) {
+        // 倒している間は、別名称があっても、いま入力される文字を出す (゛゜小 は倒さないので名前のまま)
+        const State &st = m.st;
+        bool held = st.flickKey == f + 1 && f != FLICK_MARK;
+        Lbl  l = flickLabel(f, st.flickAlpha, held ? st.flickDir : -1);
+        return held && st.flickDir > 0 ? l : withAlias(kc, l);
+    }
+    TdDef td = tdOf(m, kc);
+    return withAlias(kc, keyLabel(kc, &td));
+}
+
 // 表示するレイヤーでのラベル。透過なら下のレイヤーで実際に効く割り当てを under に入れる
 static void labelAt(const Model &m, int layer, int r, int c, Lbl &out, Lbl &under, bool &hasUnder) {
     hasUnder = false;
     if (!m.keymapValid) { out = Lbl(); return; }
     uint16_t kc = m.keymap[std::min(layer, m.layerCount - 1)][r][c];
-    TdDef    td = tdOf(m, kc);
-    out = withAlias(kc, keyLabel(kc, &td));
+    out = labelOfCode(m, kc);
     if (out.kind == Lbl::Trans) {
         for (int l = std::min(layer, m.layerCount - 1) - 1; l >= 0; l--) {
             uint16_t k2 = m.keymap[l][r][c];
             if (k2 == 0x0001) continue;
-            TdDef t2 = tdOf(m, k2);
-            under = withAlias(k2, keyLabel(k2, &t2));
+            under = labelOfCode(m, k2);
             hasUnder = true;
             break;
         }
     }
-}
-
-static Lbl labelOfCode(const Model &m, uint16_t kc) {
-    TdDef td = tdOf(m, kc);
-    return withAlias(kc, keyLabel(kc, &td));
 }
 
 // タップダンスの途中の候補 (仕様書「タップダンス」)
@@ -1617,7 +1645,7 @@ static void collectHistory(const Model &m, bool live, DWORD now, int layer, bool
             uint16_t kc = codeAt(r, c);
             if (kc >= 0x5700 && kc <= 0x57FF && !hide && !isHid(layer, hidBit(r, c))) continue; // タップダンスは確定したときに積む
             if (hide || isHid(layer, hidBit(r, c))) pushPos(posText(r, c), now);
-            else pushHist(aliasText(kc), L"", now);
+            else pushHist(aliasText(m, kc), L"", now);
         }
     }
     if (!rec) return;
@@ -2133,11 +2161,11 @@ static void trayAdd(HWND hwnd, HINSTANCE inst) {
     g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     g_nid.uCallbackMessage = WM_TRAY;
     g_nid.hIcon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
-    wcscpy(g_nid.szTip, L"GBC24 Viewer 1.1.0");
+    wcscpy(g_nid.szTip, L"GBC24 Viewer 1.2.0");
     Shell_NotifyIconW(NIM_ADD, &g_nid);
 }
 static void trayTip(Link l) {
-    swprintf(g_nid.szTip, 128, L"GBC24 Viewer 1.1.0 — %ls", linkWord(l));
+    swprintf(g_nid.szTip, 128, L"GBC24 Viewer 1.2.0 — %ls", linkWord(l));
     NOTIFYICONDATAW n = g_nid;
     n.uFlags = NIF_TIP;
     Shell_NotifyIconW(NIM_MODIFY, &n);

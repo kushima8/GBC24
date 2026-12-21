@@ -45,6 +45,9 @@ public final class Proto {
         public int tdIndex, tdCount;
         public boolean tdPressed, tdFinished;
         public int joyMode, joyCal, joyDir, joyRawX, joyRawY;
+        /** フリック入力 (情報の flick が立っているファームだけ。それ以外は 0 のまま) */
+        public boolean flickAlpha;        // 英字 (false = かな)
+        public int flickKey, flickDir;    // 押している行キー + 1 (0 = なし。User 0 が 1) / 倒している方向 (0 なし / 1 上 / 2 右 / 3 下 / 4 左)
         public boolean tbScroll, tbAmlEnabled, tbHaveBall;
         public int tbTotalX, tbTotalY;
 
@@ -56,6 +59,7 @@ public final class Proto {
             s.encCw = encCw; s.encCcw = encCcw;
             s.tdIndex = tdIndex; s.tdCount = tdCount; s.tdPressed = tdPressed; s.tdFinished = tdFinished;
             s.joyMode = joyMode; s.joyCal = joyCal; s.joyDir = joyDir; s.joyRawX = joyRawX; s.joyRawY = joyRawY;
+            s.flickAlpha = flickAlpha; s.flickKey = flickKey; s.flickDir = flickDir;
             s.tbScroll = tbScroll; s.tbAmlEnabled = tbAmlEnabled; s.tbHaveBall = tbHaveBall;
             s.tbTotalX = tbTotalX; s.tbTotalY = tbTotalY;
             return s;
@@ -84,6 +88,9 @@ public final class Proto {
             s.joyDir = u8(r, 17);
             s.joyRawX = le16(r, 18);
             s.joyRawY = le16(r, 20);
+            s.flickAlpha = (u8(r, 15) & 0x80) != 0;
+            s.flickDir = (u8(r, 15) >> 4) & 0x07;
+            s.flickKey = u8(r, 15) & 0x0F;
         } else if (s.pointing == PT_TRACKBALL) {
             s.tbScroll = (u8(r, 16) & 1) != 0;
             s.tbAmlEnabled = (u8(r, 16) & 2) != 0;
@@ -155,6 +162,7 @@ public final class Proto {
         public boolean valid;
         public int version, pointing, mcu = 0xFF;
         public boolean oled, tapDance, oneShot, aml;
+        public boolean flick; // フリック入力に対応したファーム (状態の [15] を返す)
         public int year, month, day, hour, minute;
         public int speedMin = 1, speedMax = 50, speedStep = 5, speedDefault = 15;
         public int[] dzMin = {6, 4, 2}, dzMax = {90, 90, 90}, dzDefault = {54, 24, 12};
@@ -167,6 +175,7 @@ public final class Proto {
             Info i = new Info();
             i.valid = valid; i.version = version; i.pointing = pointing; i.mcu = mcu;
             i.oled = oled; i.tapDance = tapDance; i.oneShot = oneShot; i.aml = aml;
+            i.flick = flick;
             i.year = year; i.month = month; i.day = day; i.hour = hour; i.minute = minute;
             i.speedMin = speedMin; i.speedMax = speedMax; i.speedStep = speedStep; i.speedDefault = speedDefault;
             i.dzMin = dzMin.clone(); i.dzMax = dzMax.clone(); i.dzDefault = dzDefault.clone(); i.dzStep = dzStep;
@@ -187,6 +196,7 @@ public final class Proto {
         i.tapDance = (u8(r, 6) & 2) != 0;
         i.oneShot = (u8(r, 6) & 4) != 0;
         i.aml = (u8(r, 6) & 8) != 0;
+        i.flick = (u8(r, 6) & 0x10) != 0;
         i.year = u8(r, 7); i.month = u8(r, 8); i.day = u8(r, 9); i.hour = u8(r, 10); i.minute = u8(r, 11);
         if (i.pointing == PT_JOYSTICK) {
             i.speedMin = u8(r, 12); i.speedMax = u8(r, 13); i.speedStep = u8(r, 14); i.speedDefault = u8(r, 15);

@@ -148,7 +148,7 @@ static void drawSheet(Graphics &g, const SheetOpt &o) {
     tx::draw(g, L"GBC24 早見表", mg, mg + 40, 70, C_TEXT, true, 0);
     wstring sub = L"別名称のセット：" + g_sets[g_curSet].name + L"　" + todayText();
     tx::draw(g, sub, pg.cx - mg, mg + 40, 38, C_CAP, false, 2);
-    tx::draw(g, L"GBC24 Viewer 1.1.0", pg.cx - mg, pg.cy - mg * 0.55f, 26, C_DIM, false, 2);
+    tx::draw(g, L"GBC24 Viewer 1.2.0", pg.cx - mg, pg.cy - mg * 0.55f, 26, C_DIM, false, 2);
     std::vector<int> ls;
     for (int l = 0; l < 4; l++)
         if ((o.layers >> l) & 1 && (!m.keymapValid || l < m.layerCount)) ls.push_back(l);
@@ -231,7 +231,7 @@ struct PdfSink : tx::Sink {
         snprintf(b, 96, "[0 0 %.2f %.2f]", W, H);
         objs.push_back("<< /Type /Page /Parent 2 0 R /MediaBox " + std::string(b) + " /Contents 4 0 R /Resources << /ExtGState << " + gs + ">> >> >>");
         objs.push_back("<< /Length " + std::to_string(content.size()) + " >>\nstream\n" + content + "endstream");
-        objs.push_back("<< /Producer (GBC24 Viewer 1.1.0) >>");
+        objs.push_back("<< /Producer (GBC24 Viewer 1.2.0) >>");
         for (int a : alphas) {
             snprintf(b, 96, "<< /Type /ExtGState /ca %.2f /CA %.2f >>", a / 100.0, a / 100.0);
             objs.push_back(b);

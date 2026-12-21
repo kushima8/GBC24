@@ -33,7 +33,8 @@
         { "name": "JOY_DIAG",    "title": "斜め入力 切替 (オフ→角度→軸別)", "shortName": "Joy\nDiag" },
         { "name": "JOY_TH_UP",   "title": "斜めしきい値 上げる (斜めに入りにくく)", "shortName": "Joy\nT+" },
         { "name": "JOY_TH_DN",   "title": "斜めしきい値 下げる (斜めに入りやすく)", "shortName": "Joy\nT-" },
-        { "name": "JOY_TH_RST",  "title": "斜めしきい値 リセット (25%)", "shortName": "Joy\nTRst" }
+        { "name": "JOY_TH_RST",  "title": "斜めしきい値 リセット (25%)", "shortName": "Joy\nTRst" },
+        { "name": "FLICK_AA",    "title": "フリック入力 かな⇔英字 切替", "shortName": "Flick\nあa" }
     ],
     "layouts": {
         "keymap": [

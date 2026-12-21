@@ -3,17 +3,17 @@ IDI_APP ICON "app.ico"
 IDR_FONT_REGULAR RCDATA "NotoJP-Regular.ttf"
 IDR_FONT_BOLD RCDATA "NotoJP-Bold.ttf"
 1 VERSIONINFO
-FILEVERSION 1,1,0,0
-PRODUCTVERSION 1,1,0,0
+FILEVERSION 1,2,0,0
+PRODUCTVERSION 1,2,0,0
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
     BLOCK "041104B0"
     BEGIN
       VALUE "FileDescription", "GBC24 Viewer"
-      VALUE "FileVersion", "1.1.0"
+      VALUE "FileVersion", "1.2.0"
       VALUE "ProductName", "GBC24 Viewer"
-      VALUE "ProductVersion", "1.1.0"
+      VALUE "ProductVersion", "1.2.0"
     END
   END
   BLOCK "VarFileInfo"

@@ -29,7 +29,7 @@ static const Jp JP[] = {
     {0x7C00, L"書き込みモード", L"Boot"}, {0x7C01, L"再起動", L"Reboot"}, {0x7C03, L"設定の消去", L"EEClr"},
 };
 
-// GBC24 独自のキー (QK_KB_0〜29。vial.json の customKeycodes と同じ並び)。「\n」はキーの上で 2 行に分ける所
+// GBC24 独自のキー (QK_KB_0〜30。vial.json の customKeycodes と同じ並び)。「\n」はキーの上で 2 行に分ける所
 static const Jp CUSTOM[] = {
     {0, L"ボール初期化", L"Ball Rst"}, {1, L"設定保存", L"Ball Save"}, {2, L"CPI +100", L"CPI+100"}, {3, L"CPI -100", L"CPI-100"},
     {4, L"CPI +1000", L"CPI+1k"}, {5, L"CPI -1000", L"CPI-1k"}, {6, L"スクロール切替", L"Scrl TO"}, {7, L"押す間スクロール", L"Scrl MO"},
@@ -40,6 +40,7 @@ static const Jp CUSTOM[] = {
     {20, L"マウス速度－", L"Joy Spd-"}, {21, L"デッドゾーン＋", L"Joy DZ+"}, {22, L"デッドゾーン－", L"Joy DZ-"},
     {23, L"デッドゾーン初期化", L"Joy DZRst"}, {24, L"設定を表示", L"Config Show"}, {25, L"キャリブレーション", L"Joy Calib"},
     {26, L"斜め入力切替", L"Joy Diag"}, {27, L"斜めしきい値＋", L"Joy T+"}, {28, L"斜めしきい値－", L"Joy T-"}, {29, L"斜めしきい値\n初期化", L"Joy TRst"},
+    {30, L"かな⇔英字", L"Flick あa"},
 };
 
 static const Jp *findJp(uint16_t kc) {
@@ -233,4 +234,36 @@ wstring qmkName(uint16_t kc) {
         return s;
     }
     return L"";
+}
+
+// ============================================================ フリック入力 (行キーは User 0〜11。ファームの flick_sym・flick_out と同じ並び)
+
+static const wchar_t *const FLICK_ROW[2][FLICK_COUNT] = {
+    {L"あ", L"か", L"さ", L"た", L"な", L"は", L"ま", L"や", L"ら", L"゛゜小", L"わ", L"、。?!"},
+    {L"@-_/", L"ABC", L"DEF", L"GHI", L"JKL", L"MNO", L"PQRS", L"TUV", L"WXYZ", L"a⇔A", L"'\":;", L".,?!"},
+};
+// 倒さない / 左 / 上 / 右 / 下 の順。"" はその方向に何もない。nullptr の行 (゛゜小 / a⇔A) は倒す文字がない
+static const wchar_t *const FLICK_CHAR[2][FLICK_COUNT][5] = {
+    {{L"あ", L"い", L"う", L"え", L"お"}, {L"か", L"き", L"く", L"け", L"こ"}, {L"さ", L"し", L"す", L"せ", L"そ"}, {L"た", L"ち", L"つ", L"て", L"と"},
+     {L"な", L"に", L"ぬ", L"ね", L"の"}, {L"は", L"ひ", L"ふ", L"へ", L"ほ"}, {L"ま", L"み", L"む", L"め", L"も"}, {L"や", L"（", L"ゆ", L"）", L"よ"},
+     {L"ら", L"り", L"る", L"れ", L"ろ"}, {nullptr, nullptr, nullptr, nullptr, nullptr}, {L"わ", L"を", L"ん", L"ー", L"〜"}, {L"、", L"。", L"？", L"！", L"…"}},
+    {{L"@", L"-", L"_", L"/", L"1"}, {L"a", L"b", L"c", L"", L"2"}, {L"d", L"e", L"f", L"", L"3"}, {L"g", L"h", L"i", L"", L"4"},
+     {L"j", L"k", L"l", L"", L"5"}, {L"m", L"n", L"o", L"", L"6"}, {L"p", L"q", L"r", L"s", L"7"}, {L"t", L"u", L"v", L"", L"8"},
+     {L"w", L"x", L"y", L"z", L"9"}, {nullptr, nullptr, nullptr, nullptr, nullptr}, {L"'", L"\"", L":", L";", L"0"}, {L".", L",", L"?", L"!", L""}},
+};
+
+wstring flickRowName(int i, bool alpha) { return FLICK_ROW[alpha ? 1 : 0][i]; }
+
+// 倒していない間 (dir が 0 以下) は、倒さない・左・上・右・下の 5 文字を flick に入れる (キーの中央と四方に書く)。
+// 倒している間は、その方向で入力される文字を大きく、行の名前を小さく下に書く
+Lbl flickLabel(int i, bool alpha, int dir) {
+    Lbl l;
+    const wchar_t *const *chars = FLICK_CHAR[alpha ? 1 : 0][i];
+    wstring row = flickRowName(i, alpha);
+    if (!chars[0]) { l.main = {row}; return l; } // ゛゜小 / a⇔A
+    const wchar_t *ch = dir > 0 ? chars[(dir & 3) + 1] : L""; // ファームと同じ並べ替え (上 2 / 右 3 / 下 4 / 左 1)
+    if (ch[0]) { l.main = {ch}; l.sub = {row}; return l; }
+    l.main = {chars[0]};
+    l.flick.assign(chars, chars + 5);
+    return l;
 }
