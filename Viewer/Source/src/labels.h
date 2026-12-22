@@ -22,7 +22,7 @@ struct TdDef { uint16_t act[4]; bool valid; };         // 1 回・長押し・2 
 
 wstring basicName(uint16_t kc);                        // 1 行の短い名前 (修飾キー＋キーは「Ctrl+Z」)
 // フリック入力 (行キーは User 0〜11)
-constexpr int FLICK_FIRST = 0x7E40, FLICK_COUNT = 12, FLICK_MARK = 9;
+constexpr int FLICK_FIRST = 0x7E40, FLICK_FIRST_VIAL = 0x7E1F, FLICK_COUNT = 12, FLICK_MARK = 9;
 wstring flickRowName(int i, bool alpha);               // 行キーの名前 (i = 0〜11、alpha = 英字か)
 Lbl     flickLabel(int i, bool alpha, int dir);        // 行キーに書く形 (dir = 倒している方向 1 上 / 2 右 / 3 下 / 4 左。倒していなければ 0 以下)
 wstring keyText(uint16_t kc);                          // 1 行で表す名前 (タップダンスの札などに使う)

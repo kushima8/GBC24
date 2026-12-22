@@ -283,10 +283,11 @@ public class ViewerView extends View {
         return Labels.keyText(kc);
     }
 
-    /** フリック入力の行キー (User 0〜11) なら何番目か。対応していないファームや、ほかのキーなら -1 */
+    /** フリック入力の行キー (Remap は User 0〜11、Vial 版は Flick Aa の後ろの 12 個) なら何番目か。対応していないファームや、ほかのキーなら -1 */
     private static int flickIndex(Model m, int kc) {
-        if (!m.info.valid || !m.info.flick || kc < Labels.FLICK_FIRST || kc >= Labels.FLICK_FIRST + Labels.FLICK_COUNT) return -1;
-        return kc - Labels.FLICK_FIRST;
+        if (!m.info.valid || !m.info.flick) return -1;
+        int i = kc - (kc < Labels.FLICK_FIRST ? Labels.FLICK_FIRST_VIAL : Labels.FLICK_FIRST);
+        return i >= 0 && i < Labels.FLICK_COUNT ? i : -1;
     }
 
     Labels.Lbl labelOfCode(Model m, int kc) {

@@ -157,7 +157,7 @@ public final class Labels {
 
     // ============================================================ フリック入力 (行キーは User 0〜11。ファームの flick_sym・flick_out と同じ並び)
 
-    public static final int FLICK_FIRST = 0x7E40, FLICK_COUNT = 12, FLICK_MARK = 9;
+    public static final int FLICK_FIRST = 0x7E40, FLICK_FIRST_VIAL = 0x7E1F, FLICK_COUNT = 12, FLICK_MARK = 9;
     private static final String[][] FLICK_ROW = {
         {"あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "゛゜小", "わ", "、。?!"},
         {"@-_/", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "a⇔A", "'\":;", ".,?!"},

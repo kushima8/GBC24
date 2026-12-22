@@ -917,10 +917,11 @@ static wstring aliasText(uint16_t kc) {
     }
     return keyText(kc);
 }
-// フリック入力の行キー (User 0〜11) なら何番目か。対応していないファームや、ほかのキーなら -1
+// フリック入力の行キー (Remap は User 0〜11、Vial 版は Flick Aa の後ろの 12 個) なら何番目か。対応していないファームや、ほかのキーなら -1
 static int flickIndex(const Model &m, uint16_t kc) {
-    if (!m.info.valid || !m.info.flick || kc < FLICK_FIRST || kc >= FLICK_FIRST + FLICK_COUNT) return -1;
-    return kc - FLICK_FIRST;
+    if (!m.info.valid || !m.info.flick) return -1;
+    int i = kc - (kc < FLICK_FIRST ? FLICK_FIRST_VIAL : FLICK_FIRST);
+    return i >= 0 && i < FLICK_COUNT ? i : -1;
 }
 // 履歴に積む 1 行の名前。フリック入力の行キーは、別名称がなければ行の名前 (今が かな か英字かで変わる)
 static wstring aliasText(const Model &m, uint16_t kc) {
