@@ -49,7 +49,7 @@ struct Model {
     uint8_t  unlockKeys[8][2] = {};
     int      unlockKeyCount = 0;
     double   pollHz = 0;
-    unsigned keymapGen = 0;           // 割り当てを読み直すたびに増える (過去のマッピングの自動の記録に使う)
+    unsigned keymapGen = 0;           // キー配置を読み直すたびに増える (過去のキー配置の自動の記録に使う)
     int      macroCount = 0, macroLen = 0;
     uint8_t  macroBuf[2048] = {};     // マクロの中身 (VIA の形。0x00 で区切る)
     unsigned seq = 0;                 // 表示に関わる値が変わるたびに増える (描き直すかどうかの判断に使う)

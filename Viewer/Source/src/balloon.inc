@@ -160,7 +160,7 @@ static wstring codeWords(uint16_t kc) {
     if (kc == 0x0001) return L"透過";
     return aliasTextHold(kc);
 }
-// 1 行の名前。タップダンスは割り当ての行と同じ「E（Alt）」の形 (別名称がなければ)
+// 1 行の名前。タップダンスは「キー配置」の行と同じ「E（Alt）」の形 (別名称がなければ)
 static wstring codeWordsM(const Model &m, uint16_t kc) {
     if (kc >= 0x5700 && kc <= 0x57FF && !aliasOf(kc)) {
         TdDef t = tdOf(m, kc);
@@ -168,7 +168,7 @@ static wstring codeWordsM(const Model &m, uint16_t kc) {
             Lbl     lb = keyLabel(kc, &t);
             wstring s;
             for (auto &x : lb.top) s += x + L"+";
-            for (size_t j = 0; j < lb.main.size(); j++) s += (j ? L" " : L"") + lb.main[j];
+            s += lineText(lb);
             if (!lb.sub.empty()) { s += L"（"; for (auto &x : lb.sub) s += x; s += L"）"; }
             return s;
         }
@@ -194,7 +194,7 @@ static float render(Graphics &g, float S, RectF area, RectF anc, const PointF *a
     Lbl     lb = keyLabel(code, &td);
     wstring orig;
     for (auto &t : lb.top) orig += t + L"+";
-    for (size_t j = 0; j < lb.main.size(); j++) orig += (j ? L" " : L"") + lb.main[j];
+    orig += lineText(lb);
     if (!lb.sub.empty()) { orig += L"（"; for (auto &t : lb.sub) orig += t; orig += L"）"; }
     if (code == 0) orig = L"なし（未設定）";
 
@@ -218,15 +218,15 @@ static float render(Graphics &g, float S, RectF area, RectF anc, const PointF *a
                         g.DrawLine(&pn, xr.GetRight() - 4 * S, xr.Y + 4 * S, xr.X + 4 * S, xr.GetBottom() - 4 * S);
                         hits.push_back({xr, [] { close(); }});
                     }});
-    // 割り当て
+    // キー配置
     rows.push_back({24 * S, [&](float y) {
-                        text(x0 + pad, y + 12 * S, L"割り当て", fs * 0.8f, C_DIM, false, 70 * S);
+                        text(x0 + pad, y + 12 * S, L"キー配置", fs * 0.8f, C_DIM, false, 70 * S);
                         wstring v = hid && viewOnly ? L"（隠しています）" : orig;
                         text(x0 + pad + 72 * S, y + 12 * S, v, fs * 1.05f, C_TEXT, true, W - pad * 2 - 72 * S);
                     }});
     if (raw == 0x0001 && !(hid && viewOnly))
         rows.push_back({20 * S, [&](float y) {
-                            text(x0 + pad + 72 * S, y + 10 * S, L"透過（" + layerTitle(from) + L" の割り当てが効きます）", fs * 0.78f, C_DIM, false, W - pad * 2 - 72 * S);
+                            text(x0 + pad + 72 * S, y + 10 * S, L"透過（" + layerTitle(from) + L" のキーが効きます）", fs * 0.78f, C_DIM, false, W - pad * 2 - 72 * S);
                         }});
     if (al && !(hid && viewOnly)) {
         wstring a1 = *al;

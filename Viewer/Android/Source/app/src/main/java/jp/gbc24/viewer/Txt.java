@@ -120,6 +120,15 @@ final class Txt {
         return r;
     }
 
+    /** 添える文字が「長押し Shift」の形なら、「長押し」を「長」の印 (小さな枠) に縮めて描く。印の右に書く名前を返す (違えば null) */
+    private static final String HOLD = "長押し ";
+    private static final float HOLD_BOX = 0.98f, HOLD_GAP = 0.22f; // 印の枠の大きさと、名前とのすき間 (文字の大きさに対して)
+    private static String holdRest(String s) { return s.startsWith(HOLD) && s.length() > HOLD.length() ? s.substring(HOLD.length()) : null; }
+    private static float subEm(String s) {
+        String r = holdRest(s);
+        return r != null ? HOLD_BOX + HOLD_GAP + em(r, true) : em(s, true);
+    }
+
     private static final class NameFit { List<String> nl, sl; float ns, ss; }
 
     private static NameFit nameFit(Labels.Lbl l, float w, float h, float maxpx) {
@@ -131,13 +140,14 @@ final class Txt {
         String sc = sb.toString();
         r.sl = new ArrayList<>();
         r.sl.add(sc);
-        r.ss = Math.min(maxpx * 0.62f, (w - 2) / Math.max(em(sc, true) * 1.08f, 0.1f));
+        r.ss = Math.min(maxpx * 0.62f, (w - 2) / Math.max(subEm(sc) * 1.08f, 0.1f));
         if (r.ss < maxpx * 0.4f && sc.contains("+")) {
             r.sl = split2(sc, "+");
             r.ss = maxpx * 0.5f;
-            for (String x : r.sl) r.ss = Math.min(r.ss, (w - 2) / Math.max(em(x, true) * 1.08f, 0.1f));
+            for (String x : r.sl) r.ss = Math.min(r.ss, (w - 2) / Math.max(subEm(x) * 1.08f, 0.1f));
         }
         r.ss = Math.min(r.ss, r.ns * 0.75f);
+        if (r.nl.size() > 1 && !l.alias) r.ss *= 0.84f; // 名前が 2 行のときは、キーの縁に付かないように少し小さく
         float tot = r.nl.size() * r.ns * 1.12f + r.sl.size() * r.ss * 1.1f;
         if (tot > h) { r.ns *= h / tot; r.ss *= h / tot; }
         return r;
@@ -192,6 +202,12 @@ final class Txt {
         Ln(String s, float size, float lh, int col) { this.s = s; this.size = size; this.lh = lh; this.col = col; }
     }
 
+    private static final Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static synchronized void drawBox(Canvas g, float x, float y, float s, int col) {
+        bp.setColor(col);
+        g.drawRoundRect(x, y, x + s, y + s, s * 0.2f, s * 0.2f, bp);
+    }
+
     /** キーの文字 (Lbl) を枠の中に描く。maxpx は 1U のキーの文字の上限 */
     static void label(Canvas g, Labels.Lbl l0, float x, float y, float w, float h, float maxpx, int c) {
         if (w <= 2 || h <= 2 || l0 == null) return;
@@ -214,7 +230,14 @@ final class Txt {
         for (Ln a : ls) tot += a.lh;
         float yy = y + (h - tot) / 2;
         for (Ln a : ls) {
-            draw(g, a.s, cx, yy + a.lh / 2, a.size, a.col, true, 1);
+            String rest = holdRest(a.s);
+            float cy = yy + a.lh / 2;
+            if (rest != null) { // 「長」を小さな枠に入れ、その右に名前
+                float s = a.size * 0.92f, bs = s * HOLD_BOX, gp = s * HOLD_GAP, bx = cx - (bs + gp + em(rest, true) * s) / 2;
+                drawBox(g, bx, cy - bs / 2, bs, alpha(c, 0.22f));
+                draw(g, "長", bx + bs / 2, cy, s * 0.76f, a.col, true, 1);
+                draw(g, rest, bx + bs + gp, cy, s, a.col, true, 0);
+            } else draw(g, a.s, cx, cy, a.size, a.col, true, 1);
             yy += a.lh;
         }
     }

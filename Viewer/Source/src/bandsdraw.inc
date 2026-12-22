@@ -105,8 +105,8 @@ static void paintBand(Graphics &g, const Lay &L, int cw, const Model &m) {
         return w + 0.08f * u;
     };
     if (g_band == 1) {
-        tx::draw(g, L"割り当てで探す", x, cy, fs, C_CAP, true, 0);
-        x += tx::em(L"割り当てで探す", true) * fs + 0.15f * u;
+        tx::draw(g, L"キー配置から探す", x, cy, fs, C_CAP, true, 0);
+        x += tx::em(L"キー配置から探す", true) * fs + 0.15f * u;
         RectF fr(x, cy - 0.19f * u, 2.6f * u, 0.38f * u);
         fillRound(g, fr, 0.06f * u, Color(255, 0x14, 0x15, 0x17));
         strokeRound(g, fr, 0.06f * u, C_ACC, 2);
@@ -127,7 +127,7 @@ static void paintBand(Graphics &g, const Lay &L, int cw, const Model &m) {
         }
         x = fr.GetRight() + 0.2f * u;
         wstring res;
-        if (g_findQuery.empty()) res = L"別名称・割り当て・キーコードのどれでも探せます";
+        if (g_findQuery.empty()) res = L"キーの名前か別名称で探せます";
         else if (g_findHits.empty()) res = L"見つかりません";
         else {
             res = L"全部で " + std::to_wstring(g_findHits.size()) + L" 件（";
@@ -180,7 +180,7 @@ static void paintBand(Graphics &g, const Lay &L, int cw, const Model &m) {
 // 集計の回数の札の文字と幅 (U)
 static wstring bandCountText(uint32_t n) { return n >= 10000 ? std::to_wstring(n / 1000) + L"k" : std::to_wstring(n); }
 static float   bandCountWU(uint32_t n) { return tx::em(bandCountText(n), true) * 0.15f + 0.08f; }
-// 本体の上の印 (探す: 水色の枠と暗く、集計: 回数、過去のマッピング: 水色の点線)。部分の位置は g_parts
+// 本体の上の印 (探す: 水色の枠と暗く、集計: 回数、過去のキー配置: 水色の点線)。部分の位置は g_parts
 static void paintBandMarks(Graphics &g, const Lay &L, const Model &cur, int view) {
     for (auto &b : g_tabBadge) b = -1;
     if (!g_band || g_set.mode != 0) return;

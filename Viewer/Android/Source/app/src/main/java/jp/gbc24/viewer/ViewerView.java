@@ -196,6 +196,12 @@ public class ViewerView extends View {
     }
 
     private static int withA(int c, float a) { return Txt.alpha(c, a); }
+    /** a と b を t の割合で混ぜる (不透明) */
+    private static int mixC(int a, int b, float t) {
+        int r = 0xFF;
+        for (int s = 16; s >= 0; s -= 8) r = (r << 8) | Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * t);
+        return r;
+    }
 
     // ============================================================ 動き
 
@@ -258,7 +264,7 @@ public class ViewerView extends View {
         return tdLast.active && now - tdLastAt < 600;
     }
 
-    // ============================================================ 割り当ての取り出し
+    // ============================================================ キー配置の取り出し
 
     private Labels.Lbl withAlias(int kc, Labels.Lbl l) {
         String a = hub.aliasOf(kc);
@@ -266,7 +272,7 @@ public class ViewerView extends View {
         StringBuilder orig = new StringBuilder();
         for (String t : l.top) orig.append(t);
         if (orig.length() > 0) orig.append("+");
-        for (String t : l.main) orig.append(t);
+        orig.append(Labels.lineText(l));
         boolean hold = (kc >= 0x2000 && kc <= 0x4FFF) || l.td;
         if (hold && !l.sub.isEmpty()) { orig.append("／"); for (String t : l.sub) orig.append(t); }
         Labels.Lbl r = new Labels.Lbl();
@@ -441,9 +447,10 @@ public class ViewerView extends View {
             float w = Math.max(Txt.em(t, true) * ts + 2 * pad, 0.44f * u * k);
             RectF r = new RectF(x, y, x + w, y + h);
             boolean on = l == view;
-            fillRound(g, r, 0.08f * u, on ? C_ACC : C_KEY);
-            strokeRound(g, r, 0.08f * u, on ? C_ACC : (l == cur ? C_ACC2 : C_EDGE), (l == cur && !on ? 0.035f : 0.02f) * u, false);
-            Txt.draw(g, t, r.centerX(), r.centerY(), ts, on ? C_ON : C_TEXT, true, 1);
+            // 表示中のタブは白い枠 (文字の色)。橙で塗るのは押したキーだけにして、見分けやすくする
+            fillRound(g, r, 0.08f * u, on ? mixC(C_PLATE, C_TEXT, 0.16f) : C_PLATE);
+            strokeRound(g, r, 0.08f * u, on ? C_TEXT : (l == cur ? C_ACC2 : C_EDGE), (on ? 0.045f : l == cur ? 0.035f : 0.02f) * u, false);
+            Txt.draw(g, t, r.centerX(), r.centerY(), ts, on ? C_TEXT : mixC(C_PLATE, C_TEXT, 0.7f), true, 1);
             if (live && l == def) {
                 float bs = 0.13f * u * k, bwid = Txt.em("既定", true) * bs + 0.12f * u * k, bh = 0.2f * u * k;
                 RectF br = new RectF(r.left + 0.06f * u, y - bh * 0.55f, r.left + 0.06f * u + bwid, y - bh * 0.55f + bh);
@@ -917,7 +924,8 @@ public class ViewerView extends View {
             if (!hide && !(overlay && kh) && td.active && m.keymapValid && m.keymap[view][k.r][k.c] == 0x5700 + td.idx && td.idx < m.tdCount) {
                 l = l.copy();
                 l.main.clear();
-                l.main.add(aliasText(tdAct(td, td.act)));
+                int ac = tdAct(td, td.act);
+                if (hub.aliasOf(ac) != null) l.main.add(aliasText(ac)); else l.main.addAll(Labels.nameLines(ac));
                 l.top.clear();
                 l.sub.clear();
                 l.sub.add(TD_NAMES[td.act]);

@@ -421,7 +421,7 @@ static void field(Ctx &c, const wstring &key, float x, float y, float w, float h
 // ---------------------------------------------------------------- タブの中身
 
 static const wchar_t *TABS[TABN] = {L"通常モードの表示", L"配信モードの表示", L"色", L"レイヤーとキーの名前", L"メニューとホットキー", L"光・ダイヤル・接続",
-                                    L"過去のマッピング", L"早見表", L"よく押すキー", L"この EXE について"};
+                                    L"過去のキー配置", L"早見表", L"よく押すキー", L"この EXE について"};
 
 // 押せないトグル (灰色)
 static void toggleOff(Ctx &c, const wstring &t, bool on) {
@@ -461,7 +461,7 @@ static void tabView(Ctx &c) {
     if (em == 1) { // 状態アイコンは配信モードだけ
         section(c, L"状態アイコン", L"レイヤーのタブの右端のアイコン");
         toggle(c, L"アイコンを出す", false, k.iconShow, [] { applySize(g_hwnd); });
-        note(c, L"上の段に 最前面・ロック、下の段に 全部隠す・クリックを通す（透明のときだけ）を出します。ヘッダーのボタンと同じ絵で、オンのものは橙になります。ヘッダーが出ていないときも、本体を見れば分かります。アイコンは押しても切り替わりません（ヘッダー・右クリック・ホットキーで切り替えます）");
+        note(c, L"上の段に 最前面・ロック、下の段に 全部隠す・クリックを通す（透明のときだけ）を出します。ヘッダーのボタンと同じ絵で、オンのものは橙になります。ヘッダーが出ていないときも、本体を見れば分かります。アイコンは押しても切り替わりません（ヘッダー・右クリック・ホットキーで切り替えます）。OBS のブラウザソースの映像には出しません");
     }
 
     if (em == 1) {
@@ -531,7 +531,7 @@ static void tabView(Ctx &c) {
     if (em == 0) {
         section(c, L"隠したキー");
         toggle(c, L"通常モードでは薄く出す", false, g_set.c.showHiddenNormal);
-        note(c, L"隠したキーの割り当てを、通常モードでは薄く出して「隠」の印を付けます (配信モードでは出しません)");
+        note(c, L"隠したキーの名前を、通常モードでは薄く出して「隠」の印を付けます (配信モードでは出しません)");
         int n = 0;
         for (auto h : g_set.c.hid) n += __builtin_popcountll(h);
         rowLabel(c, L"キーごとに隠したもの", false);
@@ -756,11 +756,11 @@ static void tabAlias(Ctx &c) {
         c.y += 36 * S;
         if (g_sets.size() <= 1) note(c, L"最後の 1 つは消せません");
     }
-    toggle(c, L"元の割り当ても小さく出す", true, k.showOrig);
+    toggle(c, L"元の名前も小さく出す", true, k.showOrig);
 
     section(c, L"このセットの別名称", L"8 文字・2 行まで (Shift+Enter で 2 行目)。空にすると別名称を外します");
     std::vector<uint16_t> keys = keysInMap();
-    if (keys.empty()) note(c, L"GBC24 をつなぐと、割り当てたキーがここに並びます");
+    if (keys.empty()) note(c, L"GBC24 をつなぐと、キー配置にあるキーがここに並びます");
     float colW = (c.w - 8 * S) / 2;
     bool  rowTwo = false;
     for (size_t i = 0; i < keys.size(); i++) {
@@ -771,7 +771,7 @@ static void tabAlias(Ctx &c) {
         Lbl      l = keyLabel(kc, &td);
         wstring  orig;
         for (auto &t : l.top) orig += t + L"+";
-        for (size_t j = 0; j < l.main.size(); j++) orig += (j ? L" " : L"") + l.main[j];
+        orig += lineText(l);
         if (!l.sub.empty()) { orig += L" ("; for (auto &t : l.sub) orig += t; orig += L")"; }
         if (orig.empty()) orig = L"—";
         float nw = colW * 0.48f;
@@ -840,8 +840,8 @@ static void tabMotion(Ctx &c) {
         EnterCriticalSection(&g_lock);
         l = g_model.link;
         LeaveCriticalSection(&g_lock);
-        rowLabel(c, L"キーの割り当て", true);
-        button(c, c.x1, c.y + 18 * S, L"割り当てを読み直す", [] { g_reqReload = true; say(L"割り当てを読み直しています…", false); }, l == Link::Ok && !g_demo);
+        rowLabel(c, L"キー配置", true);
+        button(c, c.x1, c.y + 18 * S, L"キー配置を読み直す", [] { g_reqReload = true; say(L"キー配置を読み直しています…", false); }, l == Link::Ok && !g_demo);
         c.y += 36 * S;
     }
     section(c, L"表示する GBC24", L"2 台以上つないでいるとき");
@@ -1007,7 +1007,7 @@ static void tabAbout(Ctx &c) {
         tx::draw(c.g, b, c.x0 + 150 * S, c.y + 14 * S, c.fs * 0.9f, TX, false, 0);
         c.y += 28 * S;
     };
-    line(L"版", L"1.2.0");
+    line(L"版", L"1.3.0");
     {
         Model m;
         EnterCriticalSection(&g_lock);
@@ -1043,7 +1043,7 @@ static void tabAbout(Ctx &c) {
 
     static bool withData = false;
     section(c, L"設定の書き出し・読み込み", L"別の PC へ設定・別名称・隠すキーを移せます");
-    toggle(c, L"過去のマッピングと集計も含める", false, withData);
+    toggle(c, L"過去のキー配置と集計も含める", false, withData);
     {
         float x2 = c.x0 + 8 * S, cy2 = c.y + 18 * S;
         x2 += button(c, x2, cy2, L"設定を書き出す…", [] { exportSettings(wnd, withData); }) + 8 * S;
@@ -1066,20 +1066,20 @@ static void tabAbout(Ctx &c) {
     }
 }
 
-// 過去のマッピング: 記録の一覧 (日時・名前とメモ・ファーム・今と違うキーの数)
+// 過去のキー配置: 記録の一覧 (日時・名前とメモ・ファーム・今と違うキーの数)
 static void tabRecords(Ctx &c) {
     Model m;
     EnterCriticalSection(&g_lock);
     m = g_model;
     LeaveCriticalSection(&g_lock);
-    section(c, L"記録の一覧", L"見るだけの記録です。割り当ての変更は Remap／Vial で");
+    section(c, L"記録の一覧", L"見るだけの記録です。キー配置の変更は Remap／Vial で");
     {
         float x = c.x0 + 8 * S, cy = c.y + 18 * S;
-        x += button(c, x, cy, L"今の割り当てを保存", [] { saveMapNow(); }, m.keymapValid, true) + 10 * S;
+        x += button(c, x, cy, L"今のキー配置を保存", [] { saveMapNow(); }, m.keymapValid, true) + 10 * S;
         tx::draw(c.g, L"自動の記録は新しい 50 件まで。手動で保存した記録は消えません", x, cy, c.fs * 0.8f, DM, false, 0);
         c.y += 44 * S;
     }
-    if (g_recs.empty()) { note(c, L"まだ記録がありません。つないで割り当てが変わると自動で記録します"); return; }
+    if (g_recs.empty()) { note(c, L"まだ記録がありません。つないでキー配置が変わると自動で記録します"); return; }
     Record now = m.keymapValid ? recFromModel(m, false) : Record();
     for (size_t i = 0; i < g_recs.size(); i++) {
         Record &r = g_recs[i];
@@ -1138,7 +1138,7 @@ static void tabRecords(Ctx &c) {
 
 // 早見表: 入れるレイヤー・下地・形式を選んで書き出す
 static void tabSheet(Ctx &c) {
-    section(c, L"早見表", L"4 レイヤー分の割り当てと別名称を 1 枚に並べます");
+    section(c, L"早見表", L"4 レイヤー分のキー配置と別名称を 1 枚に並べます");
     rowLabel(c, L"入れるレイヤー", false);
     {
         float x = c.x1, cy = c.y + 18 * S;
@@ -1171,7 +1171,7 @@ static void tabSheet(Ctx &c) {
     segAt(c, c.x1, c.y + 18 * S, {L"PDF", L"PNG"}, fmt, [](int v) { g_sheet.pdf = v == 0; InvalidateRect(wnd, nullptr, FALSE); });
     c.y += 36 * S;
     note(c, g_sheet.pdf ? L"PDF は文字も図形のまま書くので、拡大してもぼやけません" : L"PNG は A4 を 300dpi 相当の大きさで書き出します");
-    if (g_recShown >= 0) note(c, L"今は過去のマッピングを表示していますが、今の割り当てで書き出します");
+    if (g_recShown >= 0) note(c, L"今は過去のキー配置を表示していますが、今のキー配置で書き出します");
     note(c, wstring(sheetArr() == 0 ? L"横は A4 横" : L"縦・実際の配置は A4 縦") + L"で書きます。初めの並びは今の本体の並びです");
     {
         float x = c.x0 + 8 * S, cy = c.y + 20 * S;
@@ -1263,7 +1263,7 @@ static void paint(Graphics &g, int W, int H) {
     g.Clear(BG);
     hits.clear();
     grips.clear();
-    float fs = 14.5f * S, tabW = 176 * S, top = 58 * S, foot = 56 * S;
+    float fs = 14.5f * S, tabW = 196 * S, top = 58 * S, foot = 56 * S;
     // 上: どちらのモードの設定か
     if (tab == T_NORMAL) em = 0; // モードごとに持つのは表示のタブの項目だけ (ほかのタブは両モード共通)
     if (tab == T_STREAM) em = 1;
@@ -1487,7 +1487,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             SetBkColor((HDC)wp, RGB(0x14, 0x15, 0x17));
             if (!editBrush) editBrush = CreateSolidBrush(RGB(0x14, 0x15, 0x17));
             return (LRESULT)editBrush;
-        case WM_TIMER: { // 割り当てが変わったら別名称の一覧を描き直す・知らせを消す
+        case WM_TIMER: { // キー配置が変わったら別名称の一覧を描き直す・知らせを消す
             unsigned seq;
             EnterCriticalSection(&g_lock);
             seq = g_model.seq;
@@ -1563,13 +1563,14 @@ static void openSettings(int tab = -1) {
             f(st::wnd, 20, &dark, sizeof(dark));
         }
     }
-    { // 本体の窓を基準に出す: 本体の右に入れば右、だめなら左、どちらも入らなければ本体の真ん中。上は本体の上にそろえる
+    { // 本体の窓を基準に出す: 本体の右に入れば右、だめなら左、どちらも入らなければ空きの広いほうの画面の端。上は本体の上にそろえる
         RECT work, mr = mainBox(work), wr;
         GetWindowRect(st::wnd, &wr);
         int  W = wr.right - wr.left, H = wr.bottom - wr.top, gap = (int)(8 * st::S), x;
         bool hasMain = mr.right > mr.left;
         if (hasMain && mr.right + gap + W <= work.right) x = mr.right + gap;
         else if (hasMain && mr.left - gap - W >= work.left) x = mr.left - gap - W;
+        else if (hasMain) x = work.right - mr.right >= mr.left - work.left ? work.right - W : work.left; // 横に置けないときは、空きの広いほうの画面の端に寄せる (本体がなるべく見えるように)
         else x = (mr.left + mr.right - W) / 2;
         int y = hasMain ? mr.top : (mr.top + mr.bottom - H) / 2;
         x = std::max((int)work.left, std::min(x, (int)work.right - W));

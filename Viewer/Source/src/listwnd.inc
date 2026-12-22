@@ -1,4 +1,4 @@
-// GBC24 Viewer: 一覧の窓 (仕様書「一覧の窓」)。よく押すキーの上位 5 つと、過去のマッピングの今と違うキーを、
+// GBC24 Viewer: 一覧の窓 (仕様書「一覧の窓」)。よく押すキーの上位 5 つと、過去のキー配置の今と違うキーを、
 // 本体の外の小さな窓に出す (本体の窓は帯の 1 行分しか高くならない)。main.cpp の bandsdraw.inc の後で #include する
 //
 // 中身は本体を描くとき (paintBody) に listCollect で集め、変わったら窓の大きさと位置を直して描き直す
@@ -185,7 +185,7 @@ static void listCollect(const Model &cur, int view) {
                 auto w = [](uint16_t k) { return k == 0 ? wstring(L"なし") : k == 1 ? wstring(L"透過") : aliasTextHold(k); };
                 rows.push_back({(bit >= 40 ? encPosText(bit - 40) : posText(bit / 8, bit % 8)) + L"：" + w(a1) + L" → " + w(b1), L"", L""});
             }
-        empty = cur.keymapValid ? L"このレイヤーは今と同じです" : L"つなぐと今の割り当てと比べます";
+        empty = cur.keymapValid ? L"このレイヤーは今と同じです" : L"つなぐと今のキー配置と比べます";
     }
     wstring sig = std::to_wstring(kind) + L"|" + title + L"|" + empty;
     for (auto &r : rows) sig += L"|" + r.name + L"/" + r.pos + L"/" + r.cnt;

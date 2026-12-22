@@ -164,8 +164,8 @@ static void showGuide() {
         tx::draw(g, L"GBC24 Viewer へようこそ", x, y, 20 * S, pop::TX, true, 0);
         y += 44 * S;
         wstring hk = g_set.c.hkVk[0] ? L"（" + hkText(0) + L"）" : L"";
-        const wstring items[4] = {L"GBC24 を USB でつなぐ", L"設定はヘッダーの右端の歯車か右クリックから", L"配信するときは配信モードへ" + hk, L"Remap・Vial で割り当てを変えるときは「切断する」"};
-        const wstring notes[4] = {L"つなぐと自動で割り当てを読み、押したキーが光ります", L"並び・色・レイヤーとキーの名前・ホットキーなどを変えられます",
+        const wstring items[4] = {L"GBC24 を USB でつなぐ", L"設定はヘッダーの右端の歯車か右クリックから", L"配信するときは配信モードへ" + hk, L"Remap・Vial でキー配置を変えるときは「切断する」"};
+        const wstring notes[4] = {L"つなぐと自動でキー配置を読み、押したキーが光ります", L"並び・色・レイヤーとキーの名前・ホットキーなどを変えられます",
                                   L"背景を緑にしてクロマキーで抜くか、透過や OBS のブラウザソースで取り込みます",
                                   L"左端の差し込みの絵。変え終わったら Remap・Vial を閉じて、もう一度押す"};
         for (int i = 0; i < 4; i++) {

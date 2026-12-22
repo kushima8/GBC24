@@ -313,7 +313,7 @@ template <class F> static bool readKeymap(bool isVial, int viaVersion, F between
             if (!between()) return false;
         }
     }
-    // マクロの中身 (VIA: 0x0C 個数・0x0D 大きさ・0x0E 中身)。読めなくても割り当ての表示は続ける
+    // マクロの中身 (VIA: 0x0C 個数・0x0D 大きさ・0x0E 中身)。読めなくてもキー配置の表示は続ける
     int                  macroN = 0;
     std::vector<uint8_t> mac;
     {
@@ -564,7 +564,7 @@ DWORD WINAPI worker(LPVOID) {
             continue;
         }
         if (g_manualOff) {
-            // 手動で切断中: 通信をやめ、最後に読んだ割り当ては残す。自動の再接続もしない
+            // 手動で切断中: 通信をやめ、最後に読んだキー配置は残す。自動の再接続もしない
             g_hid.close();
             setLink(Link::Off);
             Sleep(50);
@@ -611,7 +611,7 @@ DWORD WINAPI worker(LPVOID) {
                 g_chooseNeeded = true;
             }
             if (!pick || !g_hid.openPath(pick->path)) {
-                setLink(Link::Disconnected); // 割り当ては最後に読んだものを残す
+                setLink(Link::Disconnected); // キー配置は最後に読んだものを残す
                 waitMs(1000);
                 continue;
             }
@@ -645,7 +645,7 @@ DWORD WINAPI worker(LPVOID) {
             continue;
         }
         bool keymapOk = (ir == Reply::Ok) && readKeymap(isVial, viaVersion, [] { return true; });
-        if (ir == Reply::Ok && !keymapOk) logError(L"割り当てを読めませんでした (つなぎ直すと読み直します)");
+        if (ir == Reply::Ok && !keymapOk) logError(L"キー配置を読めませんでした (つなぎ直すと読み直します)");
 
         Poller poller;
         DWORD  tConfig = 0, tKeymap = GetTickCount();
@@ -670,7 +670,7 @@ DWORD WINAPI worker(LPVOID) {
                     poller.first = true;
                     tConfig = 0;
                     if (!keymapOk) keymapOk = readKeymap(isVial, viaVersion, [] { return true; });
-                    else g_reqReload = true; // 終わったら割り当てを読み直す
+                    else g_reqReload = true; // 終わったらキー配置を読み直す
                 }
                 // Vial は前に数を減らしてから 100ms 以内に問い合わせると、押し続けていても数を初めに戻す。
                 // 速く問い合わせると進まないので、100ms より長く空ける (Vial のアプリと同じくらい)

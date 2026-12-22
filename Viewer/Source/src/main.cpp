@@ -5,7 +5,7 @@
 //            接続・切断・再接続・Vial のアンロック、右クリックメニュー、ini の保存。
 // 第 2 段階: 配信モード (背景・情報欄 1 行・フォーカスを取らない・どこでもドラッグ・枠なし・入力の履歴)、
 //            全部隠す、タスクトレイ、ホットキー、Windows の通知、✕ でトレイに入れる。
-// 第 3〜7 段階: 設定の画面・別名称・吹き出し・隠す・透過・探す・集計・過去のマッピング・早見表・
+// 第 3〜7 段階: 設定の画面・別名称・吹き出し・隠す・透過・探す・集計・過去のキー配置・早見表・
 //            設定の書き出しと読み込み・ログ・OBS ブラウザソース・初回の案内・複数台・ほかのアプリの検知・二重起動の防止。
 #include <winsock2.h>
 #include <windows.h>
@@ -38,6 +38,10 @@ static Color C_PLATE(255, 0x16, 0x18, 0x1B), C_KEY(255, 0x2C, 0x2F, 0x34), C_EDG
     C_CAP(255, 0xAE, 0xB3, 0xBC), C_ACC(255, 0xFF, 0xB0, 0x00), C_ON(255, 0x14, 0x14, 0x14), C_ACC2(255, 0x50, 0xBE, 0xFF),
     C_PUSH(255, 0xFF, 0xB0, 0x00);
 
+static Color mixC(Color a, Color b, float t) { // a と b を t の割合で混ぜる (不透明)
+    auto m = [t](int x, int y) { return (BYTE)(x + (y - x) * t + 0.5f); };
+    return Color(255, m(a.GetR(), b.GetR()), m(a.GetG(), b.GetG()), m(a.GetB(), b.GetB()));
+}
 static Color withA(Color c, float a) { return Color((BYTE)std::clamp(c.GetA() * a, 0.0f, 255.0f), c.GetR(), c.GetG(), c.GetB()); }
 
 // ============================================================ 設定 (ini)
@@ -74,8 +78,8 @@ struct ModeSet {
 struct Common {
     wstring layerName[4];                  // レイヤー名 (8 文字まで)
     int     symLayout = 0;                 // 記号キーの表示 0 自動 / 1 JIS / 2 US
-    bool    showOrig = true;               // 別名称の「元の割り当ても小さく出す」
-    bool    showHiddenNormal = true;       // 通常モードでは隠したキーにも割り当てを出す
+    bool    showOrig = true;               // 別名称の「元の名前も小さく出す」
+    bool    showHiddenNormal = true;       // 通常モードでは隠したキーにも名前を出す
     bool    balloonStream = false;         // 吹き出しを配信に映す
     bool    offNothing = false;            // 切断中の表示: 何も出さない (配信モードだけ)
     int     readRate = 0;                  // 読み取りの頻度 0 高 4ms / 1 中 8ms / 2 低 16ms
@@ -636,8 +640,8 @@ static float totalWU(int mode, int arr) { return bodyWU(arr) + (histOn(mode) ? H
 // ヘッダーと右クリックに出す物 (同じ物を同じ順で出す。仕様書「ヘッダー」「右クリックのメニュー」)
 enum { MI_CONN, MI_ARR, MI_MODE, MI_HIDEALL, MI_TRANSP, MI_OPACITY, MI_CLICK, MI_ALIAS, MI_HIST, MI_FIND, MI_STATS, MI_SHEET, MI_SETTINGS, MI_EXIT, MI_ZOOM, MI_RELOAD, MI_LOCK, MI_TOP, MI_N };
 static const wchar_t *const MI_NAMES[MI_N] = {L"切断する／再接続する", L"並び", L"モードの切り替え", L"全部隠す", L"透過（配信モード）", L"不透明度（配信モード）",
-                                             L"クリックを通す（配信モード）", L"別名称のセット", L"過去のマッピング", L"割り当てで探す（通常モード）",
-                                             L"よく押すキー（通常モード）", L"早見表（通常モード）", L"設定", L"終了", L"拡大率", L"割り当てを読み直す", L"ロック（配信モード）", L"最前面"};
+                                             L"クリックを通す（配信モード）", L"別名称のセット", L"過去のキー配置", L"キー配置から探す（通常モード）",
+                                             L"よく押すキー（通常モード）", L"早見表（通常モード）", L"設定", L"終了", L"拡大率", L"キー配置を読み直す", L"ロック（配信モード）", L"最前面"};
 static bool     g_hdrHover = false; // 配信モード: マウスが本体の上にある (ヘッダーはこの間だけ出す)
 static bool     g_noHeader = false; // OBS ブラウザソースを描いている間はヘッダー (と配信モードの上の段) を出さない
 // 固定の物: 切断・並び・配信モードはヘッダーの左端にいつも出し、右クリックにも出す。設定・終了はヘッダーの右端と右クリックのいちばん下
@@ -894,7 +898,7 @@ static Lbl withAlias(uint16_t kc, Lbl l) {
     wstring orig;
     for (size_t i = 0; i < l.top.size(); i++) orig += l.top[i];
     if (!orig.empty()) orig += L"+";
-    for (auto &t : l.main) orig += t;
+    orig += lineText(l);
     // 長押し (Mod-Tap・Layer-Tap) とタップダンスは、長押しの方も消さずに「A／長押し Shift」「E／Alt」と出す
     bool hold = (kc >= 0x2000 && kc <= 0x4FFF) || l.td;
     if (hold && !l.sub.empty()) { orig += L"／"; for (auto &t : l.sub) orig += t; }
@@ -1070,7 +1074,7 @@ static void paintTabs(Graphics &g, const Lay &L, int cw, const Model &m, bool li
     }
     // 状態アイコン (配信モードだけ。タブの右端に 2 行で。並びはヘッダーと同じ: 上 最前面・ロック / 下 全部隠す・クリックを通す)
     // クリックを通すは透明のときだけ。ヘッダーが出ていないときも本体を見て分かるように。押しても何もしない
-    if (stream && g_set.c.iconShow) {
+    if (stream && g_set.c.iconShow && !g_noHeader) { // OBS のブラウザソースには出さない (見る人には要らないので)
         float gp = 0.04f * u * k, cs = (h - gp) / 2, gw = 2 * cs + gp;
         float ix = right - gw;
         struct Ic { int kind; bool on; };
@@ -1095,16 +1099,17 @@ static void paintTabs(Graphics &g, const Lay &L, int cw, const Model &m, bool li
         float   w = std::max(tx::em(t, true) * ts + 2 * pad, 0.44f * u * k);
         RectF   r(x, y, w, h);
         bool    on = (l == view);
-        fillRound(g, r, 0.08f * u, on ? C_ACC : C_KEY);
-        strokeRound(g, r, 0.08f * u, on ? C_ACC : (l == cur ? C_ACC2 : C_EDGE), (l == cur && !on ? 0.035f : 0.02f) * u);
-        tx::draw(g, t, r.X + w / 2, y + h / 2, ts, on ? C_ON : C_TEXT, true, 1);
+        // 表示中のタブは白い枠 (文字の色)。橙で塗るのは押したキーだけにして、見分けやすくする
+        fillRound(g, r, 0.08f * u, on ? mixC(C_PLATE, C_TEXT, 0.16f) : C_PLATE);
+        strokeRound(g, r, 0.08f * u, on ? C_TEXT : (l == cur ? C_ACC2 : C_EDGE), (on ? 0.045f : l == cur ? 0.035f : 0.02f) * u);
+        tx::draw(g, t, r.X + w / 2, y + h / 2, ts, on ? C_TEXT : mixC(C_PLATE, C_TEXT, 0.7f), true, 1);
         if (live && l == def) { // 既定レイヤー (0 でも付ける)
             float bs = 0.13f * u * k, bw = tx::em(L"既定", true) * bs + 0.12f * u * k, bh = 0.2f * u * k;
             RectF br(r.X + 0.06f * u, y - bh * 0.55f, bw, bh);
             fillRound(g, br, bh / 2, C_ACC2);
             tx::draw(g, L"既定", br.X + bw / 2, br.Y + bh / 2, bs, C_ON, true, 1);
         }
-        if (tabBadge(l) > 0) { // 帯の数 (探す: 見つかった数、過去のマッピング: 違う数)
+        if (tabBadge(l) > 0) { // 帯の数 (探す: 見つかった数、過去のキー配置: 違う数)
             wstring bt = std::to_wstring(tabBadge(l));
             float   bs = 0.15f * u, bw = std::max(0.24f * u, tx::em(bt, true) * bs + 0.1f * u);
             RectF   br(r.GetRight() - bw * 0.7f, y - 0.1f * u, bw, 0.22f * u);
@@ -1728,7 +1733,7 @@ static void paintBody(Graphics &g, int cw, int ch) {
     memset(g_model.latch, 0, sizeof(g_model.latch));
     g_model.dirLatch = 0;
     LeaveCriticalSection(&g_lock);
-    Model cur = m; // 今の割り当て (過去のマッピングを表示中は m が記録の割り当てになる)
+    Model cur = m; // 今のキー配置 (過去のキー配置を表示中は m が記録のキー配置になる)
     if (g_band == 3 && g_recShown >= 0 && g_recShown < (int)g_recs.size() && !streamMode()) {
         const Record &r = g_recs[g_recShown];
         m.keymapValid = true;
@@ -1879,7 +1884,8 @@ static void paintBody(Graphics &g, int cw, int ch) {
         labelAt(m, view, k.r, k.c, l, under, hu);
         // タップダンスの途中: キーの文字が「今確定しそうな動作」に変わる
         if (!hide && !(stream && isHid(view, hidBit(k.r, k.c))) && td.active && m.keymapValid && m.keymap[view][k.r][k.c] == 0x5700 + td.idx && td.idx < m.tdCount) {
-            l.main = {aliasText(tdAct(td, td.act))};
+            uint16_t ac = tdAct(td, td.act);
+            l.main = aliasOf(ac) ? std::vector<wstring>{aliasText(ac)} : nameLines(ac);
             l.top.clear();
             l.sub = {TD_NAMES[td.act]};
         }
@@ -2130,7 +2136,7 @@ static bool animating(DWORD now) {
 enum {
     ID_DISCONNECT = 100, ID_RECONNECT, ID_UNLOCK, ID_RELOAD, ID_ARR0, ID_ARR1, ID_ARR2,
     ID_MODE, ID_HIDEALL, ID_SHOW, ID_EXIT, ID_SETTINGS, ID_ALIAS_EDIT, ID_CLICKTHRU, ID_TRANSP, ID_RESIZE, ID_FIND, ID_STATS, ID_SAVEMAP, ID_RECLIST, ID_SHEET, ID_LOCK, ID_TOPMOST,
-    ID_REC0 = 4000, // 過去のマッピングの記録 (ID_REC0 + 番号)
+    ID_REC0 = 4000, // 過去のキー配置の記録 (ID_REC0 + 番号)
     ID_OPA0 = 5000, // 不透明度 (ID_OPA0 + %)
     ID_ZOOM0 = 6000, // 拡大率 (ID_ZOOM0 + %)
     ID_ZOOMIN = 6400, ID_ZOOMOUT,
@@ -2196,11 +2202,11 @@ static void trayAdd(HWND hwnd, HINSTANCE inst) {
     g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     g_nid.uCallbackMessage = WM_TRAY;
     g_nid.hIcon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
-    wcscpy(g_nid.szTip, L"GBC24 Viewer 1.2.0");
+    wcscpy(g_nid.szTip, L"GBC24 Viewer 1.3.0");
     Shell_NotifyIconW(NIM_ADD, &g_nid);
 }
 static void trayTip(Link l) {
-    swprintf(g_nid.szTip, 128, L"GBC24 Viewer 1.2.0 — %ls", linkWord(l));
+    swprintf(g_nid.szTip, 128, L"GBC24 Viewer 1.3.0 — %ls", linkWord(l));
     NOTIFYICONDATAW n = g_nid;
     n.uFlags = NIF_TIP;
     Shell_NotifyIconW(NIM_MODIFY, &n);
@@ -2461,7 +2467,7 @@ static void toggleClickThru(HWND hwnd, bool fromUi) { // fromUi: メニュー・
     if (st::wnd) InvalidateRect(st::wnd, nullptr, FALSE);
 }
 
-// 今の割り当てを記録する (手動)。通常モードでは記録の一覧を開いて名前を付けられるようにする
+// 今のキー配置を記録する (手動)。通常モードでは記録の一覧を開いて名前を付けられるようにする
 static void saveMapNow() {
     Model m;
     EnterCriticalSection(&g_lock);
@@ -2472,7 +2478,7 @@ static void saveMapNow() {
     if (!recWrite(r)) return;
     g_recs.insert(g_recs.begin(), r);
     if (g_recShown >= 0) g_recShown++;
-    if (streamMode()) notify(L"GBC24 Viewer", L"今の割り当てを保存しました（" + recWhen(r) + L"）。");
+    if (streamMode()) notify(L"GBC24 Viewer", L"今のキー配置を保存しました（" + recWhen(r) + L"）。");
     else openSettings(6);
 }
 
@@ -2861,7 +2867,7 @@ static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if (HIWORD(wp) == EN_CHANGE) bl::onEditChange();
                 return 0;
             }
-            if (lp && id == 61) { // 割り当てで探す の入力欄
+            if (lp && id == 61) { // キー配置から探す の入力欄
                 if (HIWORD(wp) == EN_CHANGE) onFindChange();
                 return 0;
             }

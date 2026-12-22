@@ -112,7 +112,7 @@ static wstring todayText() {
     swprintf(b, 16, L"%04d-%02d-%02d", t.wYear, t.wMonth, t.wDay);
     return b;
 }
-// 今の設定をまとめる (withData: 過去のマッピングと集計も)
+// 今の設定をまとめる (withData: 過去のキー配置と集計も)
 static std::string packSettings(bool withData, const wstring &backupOf = L"") {
     saveSettings(g_hwnd);
     saveNames();
@@ -195,7 +195,7 @@ static int verNum(const std::string &v) { // "1.2.3" → 10203
 }
 static wstring backupPath() { return wstring(g_dataDir) + L"\\backup\\before_import.gbc24viewer"; }
 
-// まとめたものを今の設定にする (withData: 過去のマッピングと集計も置き換える)
+// まとめたものを今の設定にする (withData: 過去のキー配置と集計も置き換える)
 static void applyPack(const std::vector<ZipEntry> &es, bool withData) {
     for (auto &e : es) {
         if (e.name == "GBC24Viewer.ini") writeFileAtomic(g_ini, e.data);
@@ -275,7 +275,7 @@ static void importSettings(HWND owner) {
                     L"置き換える前の設定は残しておき、「読み込む前に戻す」で戻せます。",
                     L"GBC24 Viewer", MB_OKCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2) != IDOK)
         return;
-    bool withData = hasData && mbox(owner, L"このファイルには過去のマッピングと集計も入っています。\n過去のマッピングと集計も読み込みますか？（今のものと置き換えます）",
+    bool withData = hasData && mbox(owner, L"このファイルには過去のキー配置と集計も入っています。\n過去のキー配置と集計も読み込みますか？（今のものと置き換えます）",
                                            L"GBC24 Viewer", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
     // 置き換える前の設定を backup に 1 つだけ残す
     SYSTEMTIME t;
@@ -314,7 +314,7 @@ static void copyDiagnostics(HWND owner) {
     EnterCriticalSection(&g_lock);
     m = g_model;
     LeaveCriticalSection(&g_lock);
-    wstring s = L"GBC24 Viewer 1.2.0\r\n";
+    wstring s = L"GBC24 Viewer 1.3.0\r\n";
     typedef LONG(WINAPI * RtlGetVersionF)(OSVERSIONINFOW *);
     OSVERSIONINFOW ov = {sizeof(ov)};
     if (auto f = (RtlGetVersionF)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion")) f(&ov);

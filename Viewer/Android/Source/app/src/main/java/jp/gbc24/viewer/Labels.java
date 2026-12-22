@@ -12,6 +12,8 @@ public final class Labels {
     public static final class Lbl {
         public static final int NORMAL = 0, NONE = 1, TRANS = 2;
         public List<String> top = new ArrayList<>(), main = new ArrayList<>(), sub = new ArrayList<>();
+        /** main を 1 行で書くときの名前 (キーの上では 2 行に分ける・「L1」と縮めるものだけ。空なら main をつなげる) */
+        public String line = "";
         public int kind = NORMAL;
         public boolean td, alias;
         /** フリック入力の行キー: 倒さない・左・上・右・下の 5 文字 (キーの中央と四方に書く)。null なら使わない */
@@ -21,7 +23,7 @@ public final class Labels {
 
         public Lbl copy() {
             Lbl l = new Lbl();
-            l.top = new ArrayList<>(top); l.main = new ArrayList<>(main); l.sub = new ArrayList<>(sub);
+            l.top = new ArrayList<>(top); l.main = new ArrayList<>(main); l.sub = new ArrayList<>(sub); l.line = line;
             l.kind = kind; l.td = td; l.alias = alias; l.flick = flick; l.flickDir = flickDir;
             return l;
         }
@@ -49,21 +51,19 @@ public final class Labels {
         {0x00D4, "ボタン4", "BTN4"}, {0x00D5, "ボタン5", "BTN5"}, {0x00D6, "ボタン6", "BTN6"}, {0x00D7, "ボタン7", "BTN7"}, {0x00D8, "ボタン8", "BTN8"},
         {0x00D9, "ホイール↑", "WH_U"}, {0x00DA, "ホイール↓", "WH_D"}, {0x00DB, "ホイール←", "WH_L"}, {0x00DC, "ホイール→", "WH_R"},
         {0x00DD, "加速 0", "ACL0"}, {0x00DE, "加速 1", "ACL1"}, {0x00DF, "加速 2", "ACL2"},
-        {0x7C00, "書き込みモード", "Boot"}, {0x7C01, "再起動", "Reboot"}, {0x7C03, "設定の消去", "EEClr"},
+        {0x7C00, "書き込み\nモード", "Boot"}, {0x7C01, "再起動", "Reboot"}, {0x7C03, "設定の消去", "EEClr"},
     };
 
-    /** GBC24 独自のキー (QK_KB_0〜29)。「\n」はキーの上で 2 行に分ける所 */
+    /** GBC24 独自のキー (QK_KB_0〜29)。「\n」はキーの上で 2 行に分ける所 (「 \n」は 1 行で書くときに空白を残す) */
     private static final String[][] CUSTOM = {
-        {"ボール初期化", "Ball Rst"}, {"設定保存", "Ball Save"}, {"CPI +100", "CPI+100"}, {"CPI -100", "CPI-100"},
-        {"CPI +1000", "CPI+1k"}, {"CPI -1000", "CPI-1k"}, {"スクロール切替", "Scrl TO"}, {"押す間スクロール", "Scrl MO"},
-        {"スクロール遅く", "Scrl Div+"}, {"スクロール速く", "Scrl Div-"}, {"自動マウス切替", "AML TO"},
-        {"自動マウス +50", "AML+50"}, {"自動マウス -50", "AML-50"}, {"スナップ縦", "Snap Vert"},
-        {"スナップ横", "Snap Horz"}, {"スナップなし", "Snap Free"}, {"スティック デジタル", "Joy Digi"},
-        {"スティック マウス", "Joy Mous"}, {"スティック アナログ", "Joy Anlg"}, {"マウス速度＋", "Joy Spd+"},
-        {"マウス速度－", "Joy Spd-"}, {"デッドゾーン＋", "Joy DZ+"}, {"デッドゾーン－", "Joy DZ-"},
-        {"デッドゾーン初期化", "Joy DZRst"}, {"設定を表示", "Config Show"}, {"キャリブレーション", "Joy Calib"},
-        {"斜め入力切替", "Joy Diag"}, {"斜めしきい値＋", "Joy T+"}, {"斜めしきい値－", "Joy T-"}, {"斜めしきい値\n初期化", "Joy TRst"},
-        {"かな⇔英字", "Flick あa"},
+        {"ボール\n初期化", "Ball Rst"}, {"設定保存", "Ball Save"}, {"CPI +100", "CPI+100"}, {"CPI -100", "CPI-100"},
+        {"CPI +1000", "CPI+1k"}, {"CPI -1000", "CPI-1k"}, {"スクロール\n切替", "Scrl TO"}, {"押す間\nスクロール", "Scrl MO"},
+        {"スクロール\n遅く", "Scrl Div+"}, {"スクロール\n速く", "Scrl Div-"}, {"自動マウス\n切替", "AML TO"}, {"自動マウス \n+50", "AML+50"},
+        {"自動マウス \n-50", "AML-50"}, {"スナップ縦", "Snap Vert"}, {"スナップ横", "Snap Horz"}, {"スナップ\nなし", "Snap Free"},
+        {"スティック \nデジタル", "Joy Digi"}, {"スティック \nマウス", "Joy Mous"}, {"スティック \nアナログ", "Joy Anlg"}, {"マウス\n速度＋", "Joy Spd+"},
+        {"マウス\n速度－", "Joy Spd-"}, {"デッド\nゾーン＋", "Joy DZ+"}, {"デッド\nゾーン－", "Joy DZ-"}, {"デッドゾーン\n初期化", "Joy DZRst"},
+        {"設定を表示", "Config Show"}, {"キャリブ\nレーション", "Joy Calib"}, {"斜め入力\n切替", "Joy Diag"}, {"斜め\nしきい値＋", "Joy T+"},
+        {"斜め\nしきい値－", "Joy T-"}, {"斜めしきい値\n初期化", "Joy TRst"}, {"かな⇔英字", "Flick あa"},
     };
 
     private static Object[] findJp(int kc) {
@@ -145,13 +145,33 @@ public final class Labels {
         Lbl l = keyLabel(kc, null);
         StringBuilder s = new StringBuilder();
         for (String t : l.top) s.append(t).append("+");
+        return s.append(lineText(l)).toString();
+    }
+
+    /** main を 1 行で書く (「レイヤー1」「自動マウス +50」) */
+    public static String lineText(Lbl l) {
+        if (!l.line.isEmpty()) return l.line;
+        StringBuilder s = new StringBuilder();
         for (String t : l.main) s.append(t);
         return s.toString();
     }
 
+    /** キーの上に大きく書く名前 (「L1」、「自動マウス」「+50」)。修飾キー＋キーは 1 行 */
+    public static List<String> nameLines(int kc) {
+        Lbl l = keyLabel(kc, null);
+        if (l.kind == Lbl.NORMAL && l.top.isEmpty()) return l.main;
+        List<String> r = new ArrayList<>();
+        r.add(keyText(kc));
+        return r;
+    }
+
+    /** レイヤーのキー: キーの上は「L1」、1 行で書くときは「レイヤー1」 */
+    private static void layer(Lbl l, int n, String sub) { one(l, "L" + n, sub); l.line = "レイヤー" + n; }
+
     private static void one(Lbl l, String m, String sub) {
         l.main.clear();
-        for (String part : m.split("\n", -1)) l.main.add(part);
+        for (String part : m.split("\n", -1)) l.main.add(part.endsWith(" ") ? part.substring(0, part.length() - 1) : part);
+        l.line = l.main.size() > 1 ? m.replace("\n", "") : "";
         if (sub != null && !sub.isEmpty()) { l.sub.clear(); l.sub.add(sub); }
     }
 
@@ -213,23 +233,25 @@ public final class Labels {
             return l;
         }
         if (kc <= 0x4FFF) { // Layer-Tap
-            if ((kc & 0xFF) == 0) one(l, "レイヤー" + ((kc >> 8) & 0xF), "長押しの間");
+            if ((kc & 0xFF) == 0) layer(l, (kc >> 8) & 0xF, "長押しの間");
             else one(l, basicName(kc & 0xFF), "長押し L" + ((kc >> 8) & 0xF));
             return l;
         }
-        if (kc >= 0x5000 && kc <= 0x51FF) { one(l, "レイヤー" + ((kc >> 5) & 0xF), "押す間＋" + modWords(kc & 0x1F, "+")); return l; }
-        if (kc >= 0x5200 && kc <= 0x521F) { one(l, "レイヤー" + (kc & 0x1F), "へ移動"); return l; }
-        if (kc >= 0x5220 && kc <= 0x523F) { one(l, "レイヤー" + (kc & 0x1F), "押す間"); return l; }
-        if (kc >= 0x5240 && kc <= 0x525F) { one(l, "レイヤー" + (kc & 0x1F), "既定レイヤー"); return l; }
-        if (kc >= 0x5260 && kc <= 0x527F) { one(l, "レイヤー" + (kc & 0x1F), "切替"); return l; }
-        if (kc >= 0x5280 && kc <= 0x529F) { one(l, "レイヤー" + (kc & 0x1F), "次の 1 回"); return l; }
+        if (kc >= 0x5000 && kc <= 0x51FF) { layer(l, (kc >> 5) & 0xF, "押す間＋" + modWords(kc & 0x1F, "+")); return l; }
+        if (kc >= 0x5200 && kc <= 0x521F) { layer(l, kc & 0x1F, "へ移動"); return l; }
+        if (kc >= 0x5220 && kc <= 0x523F) { layer(l, kc & 0x1F, "押す間"); return l; }
+        if (kc >= 0x5240 && kc <= 0x525F) { layer(l, kc & 0x1F, "既定レイヤー"); return l; }
+        if (kc >= 0x5260 && kc <= 0x527F) { layer(l, kc & 0x1F, "切替"); return l; }
+        if (kc >= 0x5280 && kc <= 0x529F) { layer(l, kc & 0x1F, "次の 1 回"); return l; }
         if (kc >= 0x52A0 && kc <= 0x52BF) { one(l, modWords(kc & 0x1F, "+"), "次の 1 回"); return l; }
-        if (kc >= 0x52C0 && kc <= 0x52DF) { one(l, "レイヤー" + (kc & 0x1F), "タップで切替"); return l; }
+        if (kc >= 0x52C0 && kc <= 0x52DF) { layer(l, kc & 0x1F, "タップで切替"); return l; }
         if (kc >= 0x5700 && kc <= 0x57FF) { // タップダンス
             l.td = true;
             if (td != null && td.valid && td.act[0] != 0) {
-                l.main.add(keyText(td.act[0]));
-                if (td.act[1] != 0) l.sub.add(keyText(td.act[1]));
+                l.main = nameLines(td.act[0]);
+                l.line = keyText(td.act[0]);
+                int h = td.act[1]; // 下に小さく: 「L1」「Shift」のように短い名前で
+                if (h != 0) l.sub.add(h >= 0x5000 && h <= 0x529F ? keyLabel(h, null).main.get(0) : keyText(h));
             } else one(l, "TD " + (kc & 0xFF), null);
             return l;
         }

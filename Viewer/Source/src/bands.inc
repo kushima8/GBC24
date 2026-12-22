@@ -1,10 +1,10 @@
-// GBC24 Viewer: 通常モードの帯 (割り当てで探す・よく押すキーの集計・過去のマッピング) の状態と中身。
+// GBC24 Viewer: 通常モードの帯 (キー配置から探す・よく押すキーの集計・過去のキー配置) の状態と中身。
 // main.cpp の paintTabs の前で #include する。描く所は bandsdraw.inc
 //
 // 部分の番号 (bit) は隠す設定と同じ: 段*8+列、40 ダイヤル左回転、41 ダイヤル右回転
 
 constexpr float BANDH = 0.62f;     // 帯の高さ (U)
-static int      g_band = 0;        // 0 なし / 1 探す / 2 集計 / 3 過去のマッピング
+static int      g_band = 0;        // 0 なし / 1 探す / 2 集計 / 3 過去のキー配置
 
 struct BandHit {
     RectF                 r;
@@ -80,7 +80,7 @@ static std::vector<wstring> macroWords(const Model &m, int idx) {
     return out;
 }
 
-// ---------------------------------------------------------------- 割り当てで探す
+// ---------------------------------------------------------------- キー配置から探す
 
 static HWND    g_findEdit = nullptr;
 static WNDPROC g_findOld = nullptr;
@@ -212,7 +212,7 @@ static std::array<uint32_t, 42> statsSum(int period) {
     return s;
 }
 
-// ---------------------------------------------------------------- 過去のマッピング (history/)
+// ---------------------------------------------------------------- 過去のキー配置 (history/)
 
 struct Record {
     wstring  file;
@@ -275,7 +275,7 @@ static void recsLoad() {
         const JVal *map = root.get(L"map");
         if (!jp.ok || !map || map->t != JVal::Arr) { // 壊れていて読めない記録: .bak を付けて残す
             MoveFileExW(path.c_str(), (path + L".bak").c_str(), MOVEFILE_REPLACE_EXISTING);
-            logError(L"過去のマッピングの記録 " + wstring(fd.cFileName) + L" が壊れていて読めないので、.bak を付けて残しました");
+            logError(L"過去のキー配置の記録 " + wstring(fd.cFileName) + L" が壊れていて読めないので、.bak を付けて残しました");
             g_brokenFiles.push_back(L"history\\" + wstring(fd.cFileName));
             continue;
         }
@@ -321,7 +321,7 @@ static int recDiff(const Record &a, const Record &b) { // 違うキーの数 (4 
         for (int bit : allBits()) n += (l < a.layers ? a.km[l][bit] : 0) != (l < b.layers ? b.km[l][bit] : 0);
     return n;
 }
-// 接続して割り当てを読んだら、同じ種類の直前の記録と比べて、違えば自動で記録する (デモは記録しない)
+// 接続してキー配置を読んだら、同じ種類の直前の記録と比べて、違えば自動で記録する (デモは記録しない)
 static void recAuto(const Model &m) {
     if (!m.keymapValid || m.link != Link::Ok || m.keymapGen == g_recGenSeen) return;
     g_recGenSeen = m.keymapGen;
@@ -347,6 +347,6 @@ static void recAuto(const Model &m) {
     }
 }
 
-// タブに出す数 (探す: 見つかった数、過去のマッピング: 今と違う数)。出さないときは -1
+// タブに出す数 (探す: 見つかった数、過去のキー配置: 今と違う数)。出さないときは -1
 static int g_tabBadge[4] = {-1, -1, -1, -1};
 static int tabBadge(int l) { return l >= 0 && l < 4 ? g_tabBadge[l] : -1; }

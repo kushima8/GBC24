@@ -1,6 +1,6 @@
 # GBC24 Viewer Android 版（ソース）
 
-GBC24 の入力と割り当てを Android の画面に出すアプリです。PC 版 GBC24 Viewer（Windows）をもとに作っています。
+GBC24 の入力とキー配置を Android の画面に出すアプリです。PC 版 GBC24 Viewer（Windows）をもとに作っています。
 クリスタなどの上に重ねて出すオーバーレイ表示があります。
 
 ## ビルド

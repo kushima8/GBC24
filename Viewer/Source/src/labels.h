@@ -9,6 +9,7 @@ using std::wstring;
 // キーの上の文字。top = 上に小さく (修飾キー)、main = 大きく、sub = 下に小さく
 struct Lbl {
     std::vector<wstring> top, main, sub;
+    wstring line;                                     // main を 1 行で書くときの名前 (キーの上では 2 行に分ける・「L1」と縮めるものだけ。空なら main をつなげる)
     enum Kind { Normal, None, Trans } kind = Normal;   // None = 未設定 (何もしない)、Trans = 透過
     bool td = false;                                  // タップダンス (上の縁に TD の印)
     bool alias = false;                               // main が別名称 (改行がなければ、大きく書けるときだけ 2 行に折る)
@@ -26,6 +27,8 @@ constexpr int FLICK_FIRST = 0x7E40, FLICK_FIRST_VIAL = 0x7E1F, FLICK_COUNT = 12,
 wstring flickRowName(int i, bool alpha);               // 行キーの名前 (i = 0〜11、alpha = 英字か)
 Lbl     flickLabel(int i, bool alpha, int dir);        // 行キーに書く形 (dir = 倒している方向 1 上 / 2 右 / 3 下 / 4 左。倒していなければ 0 以下)
 wstring keyText(uint16_t kc);                          // 1 行で表す名前 (タップダンスの札などに使う)
+wstring lineText(const Lbl &l);                        // main を 1 行で書く (「レイヤー1」「自動マウス +50」)
+std::vector<wstring> nameLines(uint16_t kc);           // キーの上に大きく書く名前 (「L1」、「自動マウス」「+50」)。修飾キー＋キーは 1 行
 Lbl     keyLabel(uint16_t kc, const TdDef *td);        // キーの上に書く形
 wstring modWords(uint8_t m5, const wchar_t *sep);
 wstring qmkName(uint16_t kc);                         // QMK の名前 (KC_Z など)。表にないときは空      // 5 ビットの修飾 (bit4 = 右側) を「Ctrl+Shift」の形に

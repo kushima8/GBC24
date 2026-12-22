@@ -26,20 +26,20 @@ static const Jp JP[] = {
     {0x00D9, L"ホイール↑", L"WH_U"}, {0x00DA, L"ホイール↓", L"WH_D"}, {0x00DB, L"ホイール←", L"WH_L"}, {0x00DC, L"ホイール→", L"WH_R"},
     {0x00DD, L"加速 0", L"ACL0"}, {0x00DE, L"加速 1", L"ACL1"}, {0x00DF, L"加速 2", L"ACL2"},
     // キーボードそのものの操作: 何が起きるかの言葉
-    {0x7C00, L"書き込みモード", L"Boot"}, {0x7C01, L"再起動", L"Reboot"}, {0x7C03, L"設定の消去", L"EEClr"},
+    {0x7C00, L"書き込み\nモード", L"Boot"}, {0x7C01, L"再起動", L"Reboot"}, {0x7C03, L"設定の消去", L"EEClr"},
 };
 
-// GBC24 独自のキー (QK_KB_0〜30。vial.json の customKeycodes と同じ並び)。「\n」はキーの上で 2 行に分ける所
+// GBC24 独自のキー (QK_KB_0〜30。vial.json の customKeycodes と同じ並び)。「\n」はキーの上で 2 行に分ける所 (「 \n」は 1 行で書くときに空白を残す)
 static const Jp CUSTOM[] = {
-    {0, L"ボール初期化", L"Ball Rst"}, {1, L"設定保存", L"Ball Save"}, {2, L"CPI +100", L"CPI+100"}, {3, L"CPI -100", L"CPI-100"},
-    {4, L"CPI +1000", L"CPI+1k"}, {5, L"CPI -1000", L"CPI-1k"}, {6, L"スクロール切替", L"Scrl TO"}, {7, L"押す間スクロール", L"Scrl MO"},
-    {8, L"スクロール遅く", L"Scrl Div+"}, {9, L"スクロール速く", L"Scrl Div-"}, {10, L"自動マウス切替", L"AML TO"},
-    {11, L"自動マウス +50", L"AML+50"}, {12, L"自動マウス -50", L"AML-50"}, {13, L"スナップ縦", L"Snap Vert"},
-    {14, L"スナップ横", L"Snap Horz"}, {15, L"スナップなし", L"Snap Free"}, {16, L"スティック デジタル", L"Joy Digi"},
-    {17, L"スティック マウス", L"Joy Mous"}, {18, L"スティック アナログ", L"Joy Anlg"}, {19, L"マウス速度＋", L"Joy Spd+"},
-    {20, L"マウス速度－", L"Joy Spd-"}, {21, L"デッドゾーン＋", L"Joy DZ+"}, {22, L"デッドゾーン－", L"Joy DZ-"},
-    {23, L"デッドゾーン初期化", L"Joy DZRst"}, {24, L"設定を表示", L"Config Show"}, {25, L"キャリブレーション", L"Joy Calib"},
-    {26, L"斜め入力切替", L"Joy Diag"}, {27, L"斜めしきい値＋", L"Joy T+"}, {28, L"斜めしきい値－", L"Joy T-"}, {29, L"斜めしきい値\n初期化", L"Joy TRst"},
+    {0, L"ボール\n初期化", L"Ball Rst"}, {1, L"設定保存", L"Ball Save"}, {2, L"CPI +100", L"CPI+100"}, {3, L"CPI -100", L"CPI-100"},
+    {4, L"CPI +1000", L"CPI+1k"}, {5, L"CPI -1000", L"CPI-1k"}, {6, L"スクロール\n切替", L"Scrl TO"}, {7, L"押す間\nスクロール", L"Scrl MO"},
+    {8, L"スクロール\n遅く", L"Scrl Div+"}, {9, L"スクロール\n速く", L"Scrl Div-"}, {10, L"自動マウス\n切替", L"AML TO"},
+    {11, L"自動マウス \n+50", L"AML+50"}, {12, L"自動マウス \n-50", L"AML-50"}, {13, L"スナップ縦", L"Snap Vert"},
+    {14, L"スナップ横", L"Snap Horz"}, {15, L"スナップ\nなし", L"Snap Free"}, {16, L"スティック \nデジタル", L"Joy Digi"},
+    {17, L"スティック \nマウス", L"Joy Mous"}, {18, L"スティック \nアナログ", L"Joy Anlg"}, {19, L"マウス\n速度＋", L"Joy Spd+"},
+    {20, L"マウス\n速度－", L"Joy Spd-"}, {21, L"デッド\nゾーン＋", L"Joy DZ+"}, {22, L"デッド\nゾーン－", L"Joy DZ-"},
+    {23, L"デッドゾーン\n初期化", L"Joy DZRst"}, {24, L"設定を表示", L"Config Show"}, {25, L"キャリブ\nレーション", L"Joy Calib"},
+    {26, L"斜め入力\n切替", L"Joy Diag"}, {27, L"斜め\nしきい値＋", L"Joy T+"}, {28, L"斜め\nしきい値－", L"Joy T-"}, {29, L"斜めしきい値\n初期化", L"Joy TRst"},
     {30, L"かな⇔英字", L"Flick あa"},
 };
 
@@ -112,19 +112,38 @@ wstring keyText(uint16_t kc) {
     Lbl l = keyLabel(kc, nullptr);
     wstring s;
     for (auto &t : l.top) s += t + L"+";
+    return s + lineText(l);
+}
+wstring lineText(const Lbl &l) {
+    if (!l.line.empty()) return l.line;
+    wstring s;
     for (auto &t : l.main) s += t;
     return s;
+}
+std::vector<wstring> nameLines(uint16_t kc) {
+    Lbl l = keyLabel(kc, nullptr);
+    return l.kind != Lbl::Normal || !l.top.empty() ? std::vector<wstring>{keyText(kc)} : l.main;
 }
 
 Lbl keyLabel(uint16_t kc, const TdDef *td) {
     Lbl l;
     auto one = [&](const wstring &m, const wstring &sub = L"") {
-        l.main.clear(); // 「\n」で 2 行に分ける (1 行で出す所 (keyText) はつなげて読む)
+        l.main.clear(); // 「\n」で 2 行に分ける (1 行で出す所 (lineText) はつなげて読む)
+        l.line.clear();
         size_t a = 0, b;
-        while ((b = m.find(L'\n', a)) != wstring::npos) { l.main.push_back(m.substr(a, b - a)); a = b + 1; }
+        while ((b = m.find(L'\n', a)) != wstring::npos) {
+            wstring t = m.substr(a, b - a);
+            l.line += t;
+            if (!t.empty() && t.back() == L' ') t.pop_back();
+            l.main.push_back(t);
+            a = b + 1;
+        }
         l.main.push_back(m.substr(a));
+        l.line = a ? l.line + m.substr(a) : L"";
         if (!sub.empty()) l.sub = {sub};
     };
+    // レイヤーのキー: キーの上は「L1」、1 行で書くときは「レイヤー1」
+    auto layer = [&](int n, const wstring &sub) { one(L"L" + num(n), sub); l.line = L"レイヤー" + num(n); };
     if (kc == 0x0000) { l.kind = Lbl::None; one(L"なし"); return l; }
     if (kc == 0x0001) { l.kind = Lbl::Trans; return l; }
     if (kc <= 0x00FF) {
@@ -139,27 +158,32 @@ Lbl keyLabel(uint16_t kc, const TdDef *td) {
     }
     if (kc <= 0x3FFF) { // Mod-Tap: 押したときを大きく、長押しを下に。押したときが「なし」(長押し専用) は修飾キーを大きく
         if ((kc & 0xFF) == 0) one(modWords((kc >> 8) & 0x1F, L"+"), L"長押し");
-        else one(basicName(kc & 0xFF), L"長押し " + modWords((kc >> 8) & 0x1F, L"+")); // 下に「長押し Shift」(上に小さく書く修飾キー＋キーと見分ける)
+        else one(basicName(kc & 0xFF), L"長押し " + modWords((kc >> 8) & 0x1F, L"+")); // 下に「長押し Shift」(上に小さく書く修飾キー＋キーと見分ける)。キーの上では「長押し」を「長」の印で描く (text.cpp)
         return l;
     }
     if (kc <= 0x4FFF) { // Layer-Tap。押したときが「なし」はレイヤーを大きく
-        if ((kc & 0xFF) == 0) one(L"レイヤー" + num((kc >> 8) & 0xF), L"長押しの間");
+        if ((kc & 0xFF) == 0) layer((kc >> 8) & 0xF, L"長押しの間");
         else one(basicName(kc & 0xFF), L"長押し L" + num((kc >> 8) & 0xF)); // 下に「長押し L2」
         return l;
     }
-    if (kc >= 0x5000 && kc <= 0x51FF) { one(L"レイヤー" + num((kc >> 5) & 0xF), L"押す間＋" + modWords(kc & 0x1F, L"+")); return l; } // LM
-    if (kc >= 0x5200 && kc <= 0x521F) { one(L"レイヤー" + num(kc & 0x1F), L"へ移動"); return l; }      // TO
-    if (kc >= 0x5220 && kc <= 0x523F) { one(L"レイヤー" + num(kc & 0x1F), L"押す間"); return l; }      // MO
-    if (kc >= 0x5240 && kc <= 0x525F) { one(L"レイヤー" + num(kc & 0x1F), L"既定レイヤー"); return l; } // DF
-    if (kc >= 0x5260 && kc <= 0x527F) { one(L"レイヤー" + num(kc & 0x1F), L"切替"); return l; }        // TG
-    if (kc >= 0x5280 && kc <= 0x529F) { one(L"レイヤー" + num(kc & 0x1F), L"次の 1 回"); return l; }   // OSL
+    if (kc >= 0x5000 && kc <= 0x51FF) { layer((kc >> 5) & 0xF, L"押す間＋" + modWords(kc & 0x1F, L"+")); return l; } // LM
+    if (kc >= 0x5200 && kc <= 0x521F) { layer(kc & 0x1F, L"へ移動"); return l; }      // TO
+    if (kc >= 0x5220 && kc <= 0x523F) { layer(kc & 0x1F, L"押す間"); return l; }      // MO
+    if (kc >= 0x5240 && kc <= 0x525F) { layer(kc & 0x1F, L"既定レイヤー"); return l; } // DF
+    if (kc >= 0x5260 && kc <= 0x527F) { layer(kc & 0x1F, L"切替"); return l; }        // TG
+    if (kc >= 0x5280 && kc <= 0x529F) { layer(kc & 0x1F, L"次の 1 回"); return l; }   // OSL
     if (kc >= 0x52A0 && kc <= 0x52BF) { one(modWords(kc & 0x1F, L"+"), L"次の 1 回"); return l; }      // OSM
-    if (kc >= 0x52C0 && kc <= 0x52DF) { one(L"レイヤー" + num(kc & 0x1F), L"タップで切替"); return l; } // TT
+    if (kc >= 0x52C0 && kc <= 0x52DF) { layer(kc & 0x1F, L"タップで切替"); return l; } // TT
     if (kc >= 0x5700 && kc <= 0x57FF) { // タップダンス: 1 回の動作を大きく、長押しを下に
         l.td = true;
         if (td && td->valid && td->act[0]) {
-            l.main = {keyText(td->act[0])};
-            if (td->act[1]) l.sub = {keyText(td->act[1])};
+            l.main = nameLines(td->act[0]);
+            l.line = keyText(td->act[0]);
+            if (td->act[1]) { // 下に小さく: 「L1」「Shift」のように短い名前で
+                Lbl h = keyLabel(td->act[1], nullptr);
+                bool lay = td->act[1] >= 0x5000 && td->act[1] <= 0x529F;
+                l.sub = {lay ? h.main[0] : keyText(td->act[1])};
+            }
         } else one(L"TD " + num(kc & 0xFF));
         return l;
     }

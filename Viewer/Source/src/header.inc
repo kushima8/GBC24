@@ -38,7 +38,7 @@ static HMENU makeAliasMenu() {
 static HMENU makeHistMenu() {
     Link  link = curLink();
     HMENU hist = CreatePopupMenu();
-    AppendMenuW(hist, MF_STRING | (link == Link::Ok || link == Link::Demo ? 0 : MF_GRAYED), ID_SAVEMAP, L"今の割り当てを保存");
+    AppendMenuW(hist, MF_STRING | (link == Link::Ok || link == Link::Demo ? 0 : MF_GRAYED), ID_SAVEMAP, L"今のキー配置を保存");
     if (!streamMode()) {
         if (!g_recs.empty()) AppendMenuW(hist, MF_SEPARATOR, 0, nullptr);
         for (size_t i = 0; i < g_recs.size() && i < 15; i++) {
@@ -97,15 +97,15 @@ static void appendMenuItem(HMENU menu, int i, Link link, bool vial) {
         case MI_OPACITY: AppendMenuW(menu, MF_POPUP, (UINT_PTR)makeOpacityMenu(), (L"不透明度（" + std::to_wstring(g_set.ms[1].opacity) + L"%）").c_str()); break;
         case MI_CLICK: AppendMenuW(menu, MF_STRING | (g_set.ms[1].clickThru ? MF_CHECKED : 0), ID_CLICKTHRU, (L"クリックを通す" + hkTab(1)).c_str()); break;
         case MI_ALIAS: AppendMenuW(menu, MF_POPUP, (UINT_PTR)makeAliasMenu(), L"別名称のセット"); break;
-        case MI_HIST: AppendMenuW(menu, MF_POPUP, (UINT_PTR)makeHistMenu(), L"過去のマッピング"); break;
-        case MI_FIND: AppendMenuW(menu, MF_STRING | (g_band == 1 ? MF_CHECKED : 0), ID_FIND, L"割り当てで探す…\tCtrl+F"); break;
+        case MI_HIST: AppendMenuW(menu, MF_POPUP, (UINT_PTR)makeHistMenu(), L"過去のキー配置"); break;
+        case MI_FIND: AppendMenuW(menu, MF_STRING | (g_band == 1 ? MF_CHECKED : 0), ID_FIND, L"キー配置から探す…\tCtrl+F"); break;
         case MI_STATS: AppendMenuW(menu, MF_STRING | (g_band == 2 ? MF_CHECKED : 0), ID_STATS, L"よく押すキーを表示"); break;
         case MI_SHEET: AppendMenuW(menu, MF_STRING, ID_SHEET, L"早見表を書き出す…"); break;
         case MI_EXIT: AppendMenuW(menu, MF_STRING, ID_EXIT, L"終了"); break;
         case MI_ZOOM: AppendMenuW(menu, MF_POPUP, (UINT_PTR)makeZoomMenu(), (L"拡大率（" + zoomLabel() + L"）").c_str()); break;
         case MI_LOCK: AppendMenuW(menu, MF_STRING | (g_set.ms[1].lock ? MF_CHECKED : 0), ID_LOCK, (L"ロック（吹き出し・タブの切り替えを止める）" + hkTab(3)).c_str()); break;
         case MI_TOP: AppendMenuW(menu, MF_STRING | (M().topmost ? MF_CHECKED : 0), ID_TOPMOST, L"最前面（いつも手前に出す）"); break;
-        case MI_RELOAD: AppendMenuW(menu, MF_STRING | (link == Link::Ok && !g_demo ? 0 : MF_GRAYED), ID_RELOAD, L"割り当てを読み直す"); break;
+        case MI_RELOAD: AppendMenuW(menu, MF_STRING | (link == Link::Ok && !g_demo ? 0 : MF_GRAYED), ID_RELOAD, L"キー配置を読み直す"); break;
     }
 }
 
@@ -293,11 +293,11 @@ static void paintHeader(Graphics &g, int cw, float) {
                 break;
             case MI_CLICK: cs.push_back({0, ICN_POINTER, L"", g_set.ms[1].clickThru, true, cmd(ID_CLICKTHRU), withHk(L"クリックを通す", 1)}); break;
             case MI_ALIAS: cs.push_back({1, ICN_ALIAS, L"", false, true, [](RectF r) { dropMenu(makeAliasMenu(), r); }, L"別名称のセット"}); break;
-            case MI_HIST: cs.push_back({1, ICN_REC, L"", g_recShown >= 0, true, [](RectF r) { dropMenu(makeHistMenu(), r); }, L"過去のマッピング"}); break;
-            case MI_FIND: cs.push_back({0, ICN_FIND, L"", g_band == 1, true, cmd(ID_FIND), L"割り当てで探す（Ctrl+F）"}); break;
+            case MI_HIST: cs.push_back({1, ICN_REC, L"", g_recShown >= 0, true, [](RectF r) { dropMenu(makeHistMenu(), r); }, L"過去のキー配置"}); break;
+            case MI_FIND: cs.push_back({0, ICN_FIND, L"", g_band == 1, true, cmd(ID_FIND), L"キー配置から探す（Ctrl+F）"}); break;
             case MI_STATS: cs.push_back({0, ICN_STATS, L"", g_band == 2, true, cmd(ID_STATS), L"よく押すキー"}); break;
             case MI_SHEET: cs.push_back({0, ICN_SHEET, L"", false, true, cmd(ID_SHEET), L"早見表を書き出す"}); break;
-            case MI_RELOAD: cs.push_back({0, ICN_REFRESH, L"", false, link == Link::Ok && !g_demo, cmd(ID_RELOAD), L"割り当てを読み直す"}); break; // つながっていないときは薄く
+            case MI_RELOAD: cs.push_back({0, ICN_REFRESH, L"", false, link == Link::Ok && !g_demo, cmd(ID_RELOAD), L"キー配置を読み直す"}); break; // つながっていないときは薄く
         }
         if (!cs.empty()) units.push_back(un);
     }

@@ -142,6 +142,19 @@ static std::vector<wstring> split2(const wstring &t, const wchar_t *sep) {
     return {t.substr(0, h), t.substr(h)};
 }
 
+// 添える文字が「長押し Shift」の形なら、「長押し」を「長」の印 (小さな枠) に縮めて描く。rest = 印の右に書く名前
+static bool holdMark(const wstring &s, wstring &rest) {
+    static const wstring H = L"長押し ";
+    if (s.compare(0, H.size(), H) != 0 || s.size() == H.size()) return false;
+    rest = s.substr(H.size());
+    return true;
+}
+constexpr float HOLD_BOX = 0.98f, HOLD_GAP = 0.22f; // 印の枠の大きさと、名前とのすき間 (文字の大きさに対して)
+static float subEm(const wstring &s) { // 添える文字の幅
+    wstring rest;
+    return holdMark(s, rest) ? HOLD_BOX + HOLD_GAP + em(rest, true) : em(s, true);
+}
+
 // 名前 (大) ＋ 下に小さく添える形の大きさ
 struct NameFit { std::vector<wstring> nl, sl; float ns, ss; };
 static NameFit nameFit(const Lbl &l, float w, float h, float maxpx) {
@@ -152,13 +165,14 @@ static NameFit nameFit(const Lbl &l, float w, float h, float maxpx) {
     for (auto &s : l.sub) sc += s;
     r.sl = {sc};
     // 測った幅より少し広く見る (「長押し Shift」のような長い字が縁に付かないように)
-    r.ss = std::min(maxpx * 0.62f, (w - 2) / std::max(em(sc, true) * 1.08f, 0.1f));
+    r.ss = std::min(maxpx * 0.62f, (w - 2) / std::max(subEm(sc) * 1.08f, 0.1f));
     if (r.ss < maxpx * 0.4f && sc.find(L'+') != wstring::npos) {
         r.sl = split2(sc, L"+");
         r.ss = maxpx * 0.5f;
-        for (auto &x : r.sl) r.ss = std::min(r.ss, (w - 2) / std::max(em(x, true) * 1.08f, 0.1f));
+        for (auto &x : r.sl) r.ss = std::min(r.ss, (w - 2) / std::max(subEm(x) * 1.08f, 0.1f));
     }
     r.ss = std::min(r.ss, r.ns * 0.75f); // 添える文字は名前の 0.75 倍より大きくしない
+    if (r.nl.size() > 1 && !l.alias) r.ss *= 0.84f; // 名前が 2 行のときは、キーの縁に付かないように少し小さく
     float tot = r.nl.size() * r.ns * 1.12f + r.sl.size() * r.ss * 1.1f;
     if (tot > h) { r.ns *= h / tot; r.ss *= h / tot; }
     return r;
@@ -234,7 +248,21 @@ void label(Graphics &g, const Lbl &l0, float x, float y, float w, float h, float
     for (auto &a : ls) tot += a.lh;
     float yy = y + (h - tot) / 2;
     for (auto &a : ls) {
-        draw(g, a.s, cx, yy + a.lh / 2, a.size, a.col, a.bold, 1);
+        wstring rest;
+        if (holdMark(a.s, rest)) { // 「長」を小さな枠に入れ、その右に名前
+            float s = a.size * 0.92f, bs = s * HOLD_BOX, gp = s * HOLD_GAP;
+            float bx = cx - (bs + gp + em(rest, true) * s) / 2, cy = yy + a.lh / 2, d = bs * 0.4f;
+            GraphicsPath p;
+            p.AddArc(bx, cy - bs / 2, d, d, 180, 90);
+            p.AddArc(bx + bs - d, cy - bs / 2, d, d, 270, 90);
+            p.AddArc(bx + bs - d, cy + bs / 2 - d, d, d, 0, 90);
+            p.AddArc(bx, cy + bs / 2 - d, d, d, 90, 90);
+            p.CloseFigure();
+            SolidBrush br(alpha(c, 0.22f));
+            g.FillPath(&br, &p);
+            draw(g, L"長", bx + bs / 2, cy, s * 0.76f, a.col, true, 1);
+            draw(g, rest, bx + bs + gp, cy, s, a.col, true, 0);
+        } else draw(g, a.s, cx, yy + a.lh / 2, a.size, a.col, a.bold, 1);
         yy += a.lh;
     }
 }

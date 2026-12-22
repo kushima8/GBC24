@@ -41,7 +41,7 @@ public final class Hub {
     public int arrApp;            // 0 横 / 1 縦 / 2 実際の配置
     public int arrOverlay;        // オーバーレイの並び
     public boolean hideAll;       // 全部隠す
-    public boolean showOrig;      // 元の割り当ても小さく出す
+    public boolean showOrig;      // 元の名前も小さく出す
     public boolean showHiddenNormal; // アプリの画面では隠したキーも薄く出す
     public int symbolMode;        // 0 自動 / 1 JIS / 2 US
     public boolean keepScreenOn;
@@ -140,7 +140,7 @@ public final class Hub {
         else Labels.jis = "ja".equals(Locale.getDefault().getLanguage()); // 自動: 端末の言語が日本語なら JIS
     }
 
-    // ---- 別名称 (割り当てごと。仕様書「別名称」)
+    // ---- 別名称 (キーコードごと。仕様書「別名称」)
     public static final String DEFAULT_SET = "別名称なし";
 
     private AliasSet cur() { return sets.get(Math.max(0, Math.min(curSet, sets.size() - 1))); }

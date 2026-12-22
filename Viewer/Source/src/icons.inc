@@ -112,7 +112,7 @@ static void paintIcon(Graphics &g, int kind, float cx, float cy, float s, Color 
                  1.6f, true);
             dot(8.6f, 8.6f, 1.4f);
             break;
-        case ICN_REC: // 時計と戻る矢印 (過去のマッピング)
+        case ICN_REC: // 時計と戻る矢印 (過去のキー配置)
             ringAt(12, 12, 7.5f, 1.6f);
             poly({PointF(12, 8), PointF(12, 12.3f), PointF(14.8f, 14.1f)}, 1.6f, false);
             poly({PointF(3.6f, 9.4f), PointF(4.4f, 12), PointF(6.8f, 10.7f)}, 1.4f, false);

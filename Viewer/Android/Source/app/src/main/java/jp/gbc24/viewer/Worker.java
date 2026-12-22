@@ -381,7 +381,7 @@ final class Worker extends Thread {
         hub.notifyChanged();
     }
 
-    /** 割り当て・情報欄・光り方などを全部空にする (デモを切ったとき) */
+    /** キー配置・情報欄・光り方などを全部空にする (デモを切ったとき) */
     private void clearModel() {
         synchronized (hub.lock) {
             Model blank = new Model();

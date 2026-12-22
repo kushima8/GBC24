@@ -1,9 +1,9 @@
 // GBC24 Viewer: 早見表の書き出し (仕様書「早見表の書き出し」)。main.cpp の settings.inc の前で #include する
 //
-// 4 レイヤー分の割り当てと別名称を 1 枚に 2 × 2 で並べる (横は A4 横、縦・実際の配置は A4 縦)。
+// 4 レイヤー分のキー配置と別名称を 1 枚に 2 × 2 で並べる (横は A4 横、縦・実際の配置は A4 縦)。
 // PNG は A4 を 300dpi 相当で、PDF は文字も図形も形 (ベクター) のまま書くので拡大してもぼやけない。
 // 早見表は通常モードの見え方で書く (全部隠すは効かず、隠したキーは「通常モードでは薄く出す」に合わせる)。
-// 過去のマッピングを表示中でも、書き出すのは今の割り当て。
+// 過去のキー配置を表示中でも、書き出すのは今のキー配置。
 
 struct SheetOpt {
     unsigned layers = 0xF;  // 入れるレイヤー
@@ -148,13 +148,13 @@ static void drawSheet(Graphics &g, const SheetOpt &o) {
     tx::draw(g, L"GBC24 早見表", mg, mg + 40, 70, C_TEXT, true, 0);
     wstring sub = L"別名称のセット：" + g_sets[g_curSet].name + L"　" + todayText();
     tx::draw(g, sub, pg.cx - mg, mg + 40, 38, C_CAP, false, 2);
-    tx::draw(g, L"GBC24 Viewer 1.2.0", pg.cx - mg, pg.cy - mg * 0.55f, 26, C_DIM, false, 2);
+    tx::draw(g, L"GBC24 Viewer 1.3.0", pg.cx - mg, pg.cy - mg * 0.55f, 26, C_DIM, false, 2);
     std::vector<int> ls;
     for (int l = 0; l < 4; l++)
         if ((o.layers >> l) & 1 && (!m.keymapValid || l < m.layerCount)) ls.push_back(l);
     float gx = mg, gy = mg + hh, gw = pg.cx - 2 * mg, gh = pg.cy - 2 * mg - hh - 40, gap = 90;
     float cw = (gw - gap) / 2, ch = (gh - gap) / 2;
-    if (!m.keymapValid) tx::draw(g, L"GBC24 をつなぐと割り当てを書き出せます", pg.cx / 2.0f, pg.cy / 2.0f, 60, C_CAP, true, 1);
+    if (!m.keymapValid) tx::draw(g, L"GBC24 をつなぐとキー配置を書き出せます", pg.cx / 2.0f, pg.cy / 2.0f, 60, C_CAP, true, 1);
     else
         for (size_t i = 0; i < ls.size() && i < 4; i++) {
             RectF cell(gx + (i % 2) * (cw + gap), gy + (i / 2) * (ch + gap), cw, ch);
@@ -231,7 +231,7 @@ struct PdfSink : tx::Sink {
         snprintf(b, 96, "[0 0 %.2f %.2f]", W, H);
         objs.push_back("<< /Type /Page /Parent 2 0 R /MediaBox " + std::string(b) + " /Contents 4 0 R /Resources << /ExtGState << " + gs + ">> >> >>");
         objs.push_back("<< /Length " + std::to_string(content.size()) + " >>\nstream\n" + content + "endstream");
-        objs.push_back("<< /Producer (GBC24 Viewer 1.2.0) >>");
+        objs.push_back("<< /Producer (GBC24 Viewer 1.3.0) >>");
         for (int a : alphas) {
             snprintf(b, 96, "<< /Type /ExtGState /ca %.2f /CA %.2f >>", a / 100.0, a / 100.0);
             objs.push_back(b);

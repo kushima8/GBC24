@@ -163,12 +163,12 @@ public class MainActivity extends Activity {
         sp.setMargins(dp(2), 0, dp(2), 0);
         row.addView(seg, sp);
         hHide = hIcon(row, StateIcon.HIDE, "全部隠す", v -> { hub.hideAll = !hub.hideAll; hub.save(); });
-        hReload = hIcon(row, StateIcon.REFRESH, "割り当てを読み直す", v -> {
+        hReload = hIcon(row, StateIcon.REFRESH, "キー配置を読み直す", v -> {
             Model.Link l;
             synchronized (hub.lock) { l = hub.model.link; }
             if (l != Model.Link.OK) { Toast.makeText(this, "GBC24 とつながっていないので、読み直せません", Toast.LENGTH_SHORT).show(); return; }
             hub.reqReload = true;
-            Toast.makeText(this, "割り当てを読み直します", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "キー配置を読み直します", Toast.LENGTH_SHORT).show();
         });
         hIcon(row, StateIcon.GEAR, "設定", v -> showSettings());
         hIcon(row, StateIcon.LAYERS, "オーバーレイの設定", v -> showOverlaySettings());
@@ -396,7 +396,7 @@ public class MainActivity extends Activity {
                 Labels.Lbl lb = Labels.keyLabel(kc, t);
                 StringBuilder s = new StringBuilder();
                 for (String x : lb.top) s.append(x).append("+");
-                s.append(join(" ", lb.main));
+                s.append(Labels.lineText(lb));
                 if (!lb.sub.isEmpty()) s.append("（").append(join("", lb.sub)).append("）");
                 return s.toString();
             }
@@ -455,7 +455,7 @@ public class MainActivity extends Activity {
     private void showPart(int layer, int row, int col, int enc) {
         Model m = hub.snapshot(false);
         if (!m.keymapValid) {
-            Toast.makeText(this, "まだ割り当てを読んでいません", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "まだキー配置を読んでいません", Toast.LENGTH_SHORT).show();
             return;
         }
         int lay = Math.min(layer, m.layerCount - 1);
@@ -470,12 +470,12 @@ public class MainActivity extends Activity {
         Labels.Lbl lb = Labels.keyLabel(kc, m.tdOf(kc));
         StringBuilder orig = new StringBuilder();
         for (String t : lb.top) orig.append(t).append("+");
-        orig.append(join(" ", lb.main));
+        orig.append(Labels.lineText(lb));
         if (!lb.sub.isEmpty()) orig.append("（").append(join("", lb.sub)).append("）");
         if (kc == 0) orig = new StringBuilder("なし（未設定）");
         String assign = orig.toString();
-        if (rawCode(m, lay, row, col, enc) == 0x0001) assign += "\n透過（レイヤー" + from + " の割り当てが効きます）";
-        row(c, hub.layerTitle(lay) + " の割り当て", assign);
+        if (rawCode(m, lay, row, col, enc) == 0x0001) assign += "\n透過（レイヤー" + from + " のキーが効きます）";
+        row(c, hub.layerTitle(lay) + " のキー配置", assign);
         String q = Labels.qmkName(kc);
         row(c, "キーコード", String.format(Locale.ROOT, "0x%04X", kc) + (q.isEmpty() ? "" : "・" + q));
         if (kc >= 0x2000 && kc <= 0x4FFF) {
@@ -598,13 +598,15 @@ public class MainActivity extends Activity {
         c.addView(s);
     }
 
+    private AlertDialog settingsDlg; // 開いている設定の窓 (画面の向きが変わったら置き直す)
+
     private void showSettings() {
         LinearLayout c = column();
         c.addView(text("表示", 15, ViewerView.C_ACC, true));
         check(c, "情報欄を出す", hub.appInfo, v -> hub.appInfo = v);
         check(c, "タップダンスの行（Vial 版のとき）", hub.appTdRow, v -> hub.appTdRow = v);
-        check(c, "別名称のキーに元の割り当ても小さく出す", hub.showOrig, v -> hub.showOrig = v);
-        check(c, "隠したキーも割り当てを薄く出す", hub.showHiddenNormal, v -> hub.showHiddenNormal = v);
+        check(c, "別名称のキーに元の名前も小さく出す", hub.showOrig, v -> hub.showOrig = v);
+        check(c, "隠したキーも名前を薄く出す", hub.showHiddenNormal, v -> hub.showHiddenNormal = v);
         choice(c, "記号キーの刻印", new String[] {"自動", "JIS", "US"}, hub.symbolMode, v -> hub.symbolMode = v);
         check(c, "表示している間は画面を消さない", hub.keepScreenOn, v -> { hub.keepScreenOn = v; applyScreenOn(); });
         c.addView(text("光・ダイヤル・接続", 15, ViewerView.C_ACC, true));
@@ -626,7 +628,35 @@ public class MainActivity extends Activity {
         TextView reset = text("キーごとに隠したものをすべて戻す", 15, ViewerView.C_ACC2, false);
         reset.setOnClickListener(v -> { for (int i = 0; i < 4; i++) hub.hidden[i] = 0; hub.save(); Toast.makeText(this, "戻しました", Toast.LENGTH_SHORT).show(); });
         c.addView(reset);
-        new AlertDialog.Builder(this).setTitle("設定").setView(scroll(c)).setPositiveButton("閉じる", null).show();
+        dockAside(new AlertDialog.Builder(this).setTitle("設定").setView(scroll(c)).setPositiveButton("閉じる", null).show());
+    }
+
+    /** 設定の窓を画面の端に寄せて、残りの所に縮めた本体が見えるようにする (設定を変えるとすぐ見て分かるように)。横に広い画面では右、縦長の画面では下 */
+    private void dockAside(AlertDialog d) {
+        settingsDlg = d;
+        android.view.Window w = d.getWindow();
+        if (w == null) return;
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        View body = findViewById(android.R.id.content); // 窓の分だけ余白を空けて、本体を残りの所に収める
+        body.setBackgroundColor(ViewerView.C_BG);
+        if (dm.widthPixels > dm.heightPixels) {
+            int ww = Math.min(Math.round(420 * dm.density), dm.widthPixels / 2);
+            w.setGravity(android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
+            w.setLayout(ww, WindowManager.LayoutParams.MATCH_PARENT);
+            body.setPadding(0, 0, ww, 0);
+        } else {
+            int hh = Math.round(dm.heightPixels * 0.5f);
+            w.setGravity(android.view.Gravity.BOTTOM);
+            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, hh);
+            body.setPadding(0, 0, 0, hh);
+        }
+        w.setDimAmount(0.15f); // 本体の色が分かるように、暗くするのは少しだけ
+        d.setOnDismissListener(x -> { settingsDlg = null; body.setPadding(0, 0, 0, 0); });
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (settingsDlg != null && settingsDlg.isShowing()) dockAside(settingsDlg);
     }
 
     // ============================================================ 別名称のセット

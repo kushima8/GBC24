@@ -5,7 +5,7 @@
 
 struct AliasSet {
     wstring                      name;
-    std::map<uint16_t, wstring>  a; // 割り当て → 別名称 (改行は \n)
+    std::map<uint16_t, wstring>  a; // キーコード → 別名称 (改行は \n)
 };
 static std::vector<AliasSet> g_sets;
 static int                   g_curSet = 0;
