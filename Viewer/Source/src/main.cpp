@@ -1509,11 +1509,25 @@ static void paintTdRow(Graphics &g, const Lay &L, const Model &m, bool live, int
             if (p != wstring::npos) {
                 wstring ab;
                 size_t  s0 = 0, q;
-                while ((q = k.find(L'+', s0)) != wstring::npos && q <= p) { ab += k[s0]; s0 = q + 1; }
+                while ((q = k.find(L'+', s0)) != wstring::npos && q <= p) {
+                    wstring one = k.substr(s0, q - s0);
+                    if (one == L"右Ctrl" || one == L"右Shift" || one == L"右Alt" || one == L"右GUI") { // 右側の修飾キーは「右CSAG」(「右」は初めの 1 回だけ)
+                        if (ab.empty()) ab = L"右";
+                        s0++;
+                    }
+                    ab += k[s0];
+                    s0 = q + 1;
+                }
                 k = ab + L"+" + k.substr(p + 1);
             }
-            while (k.size() > 1 && tx::em(k + L"…", true) * 1.08f * ks > inner) k.pop_back();
-            if (tx::em(k, true) * 1.08f * ks > inner) k += L"…";
+            if (tx::em(k, true) * 1.08f * ks > inner) {
+                while (k.size() > 1 && tx::em(k + L"…", true) * 1.08f * ks > inner) {
+                    bool low = k.back() >= 0xDC00 && k.back() <= 0xDFFF; // 2 つで 1 文字のものは一緒に消す
+                    k.pop_back();
+                    if (low && k.size() > 1) k.pop_back();
+                }
+                k += L"…";
+            }
         }
         Region old;
         g.GetClip(&old);

@@ -24,7 +24,7 @@ Modular Shortcut Keyboard
 消耗や故障が起きやすい部分は、交換できる作りにしています。
  
 - キースイッチは、ホットスワップで交換できます。
-- マイコン（USB端子部）は、コンスルーで接続しています。容易に交換できます。
+- マイコン（USB端子部）は、コンスルーで接続しています。容易に交換できます（コンスルーのはんだ付けは必要です）。
 - ジョイスティックは、ユニット化しています。ドリフトやチャタリングが発生しても、容易に交換できます。
 - ジョイスティックユニットは、別売りの Reex トラックボールユニットと交換して、トラックボール仕様にできます。
  
@@ -54,7 +54,7 @@ GBC24 の入力（キー・ジョイスティック／トラックボール・�
 
 - Windows 版：[Releases](https://github.com/kushima8/GBC24/releases) からダウンロード（[説明書](Viewer/Manual/GBC24Viewer_説明書.md)）
 - Android 版：[Releases](https://github.com/kushima8/GBC24/releases) からダウンロード（[説明書](Viewer/Android/Manual/GBC24Viewer_Android版_説明書.md)）
-- ブラウザ版：[https://kushima8.github.io/gbc24_viewer/](https://kushima8.github.io/gbc24_viewer/)（Chrome・Edge。インストール不要）
+- ブラウザ版：[https://kushima8.github.io/gbc24_viewer/](https://kushima8.github.io/gbc24_viewer/)（Chrome・Edge。インストール不要。[説明書](https://kushima8.github.io/gbc24_viewer_manual.html)）
 
 ## ライセンス
 

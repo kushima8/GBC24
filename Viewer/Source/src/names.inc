@@ -35,7 +35,8 @@ static wstring fromUtf8(const std::string &s) {
 }
 static std::string jsonStr(const wstring &w) { // 記号はすべて書き方を変えて (エスケープして) 書く
     std::string out = "\"";
-    for (wchar_t c : w) {
+    for (size_t i = 0; i < w.size(); i++) {
+        wchar_t c = w[i];
         if (c == L'"') out += "\\\"";
         else if (c == L'\\') out += "\\\\";
         else if (c == L'\n') out += "\\n";
@@ -43,6 +44,9 @@ static std::string jsonStr(const wstring &w) { // 記号はすべて書き方を
             char b[8];
             snprintf(b, 8, "\\u%04X", (unsigned)c);
             out += b;
+        } else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < w.size() && w[i + 1] >= 0xDC00 && w[i + 1] <= 0xDFFF) {
+            out += toUtf8(w.substr(i, 2)); // 「𠮷」など 2 つで 1 文字のもの: 分けると化けるので一緒に直す
+            i++;
         } else out += toUtf8(wstring(1, c));
     }
     return out + "\"";

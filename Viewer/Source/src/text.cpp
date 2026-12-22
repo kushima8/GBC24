@@ -138,6 +138,7 @@ static std::vector<wstring> split2(const wstring &t, const wchar_t *sep) {
         return r;
     }
     size_t h = (t.size() + 1) / 2;
+    if (h < t.size() && t[h] >= 0xDC00 && t[h] <= 0xDFFF) h++; // 「𠮷」など 2 つで 1 文字のものは途中で分けない
     return {t.substr(0, h), t.substr(h)};
 }
 

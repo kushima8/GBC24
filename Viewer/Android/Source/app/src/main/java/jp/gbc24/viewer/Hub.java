@@ -409,8 +409,7 @@ public final class Hub {
     }
 
     public static boolean isEmojiCp(int cp) {
-        return (cp >= 0x1F000 && cp <= 0x1FAFF) || cp == 0xFE0F || cp == 0x200D || cp == 0x20E3 || (cp >= 0x1F1E6 && cp <= 0x1F1FF)
-                || (cp >= 0x2600 && cp <= 0x26FF && Character.getType(cp) == Character.OTHER_SYMBOL && cp != 0x2605 && cp != 0x2606);
+        return (cp >= 0x1F000 && cp <= 0x1FAFF) || cp == 0xFE0F || cp == 0x200D || cp == 0x20E3 || (cp >= 0x1F1E6 && cp <= 0x1F1FF);
     }
 
     /** 使えない理由 (使えるときは null) */

@@ -775,11 +775,20 @@ public class ViewerView extends View {
                 if (p >= 0) {
                     StringBuilder ab = new StringBuilder();
                     int s0 = 0, q;
-                    while ((q = k.indexOf('+', s0)) >= 0 && q <= p) { ab.append(k.charAt(s0)); s0 = q + 1; }
+                    while ((q = k.indexOf('+', s0)) >= 0 && q <= p) {
+                        if (k.substring(s0, q).matches("右(Ctrl|Shift|Alt|GUI)")) { // 右側の修飾キーは「右CSAG」(「右」は初めの 1 回だけ)
+                            if (ab.length() == 0) ab.append('右');
+                            s0++;
+                        }
+                        ab.append(k.charAt(s0));
+                        s0 = q + 1;
+                    }
                     k = ab + "+" + k.substring(p + 1);
                 }
-                while (k.length() > 1 && Txt.em(k + "…", true) * 1.08f * ks > inner) k = k.substring(0, k.length() - 1);
-                if (Txt.em(k, true) * 1.08f * ks > inner) k += "…";
+                if (Txt.em(k, true) * 1.08f * ks > inner) { // まだ入らなければ、末尾を「…」にする
+                    while (k.codePointCount(0, k.length()) > 1 && Txt.em(k + "…", true) * 1.08f * ks > inner) k = k.substring(0, k.offsetByCodePoints(k.length(), -1));
+                    k += "…";
+                }
             }
             int save = g.save();
             g.clipRect(r);

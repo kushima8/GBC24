@@ -33,7 +33,7 @@ static uint16_t codeAtBit(const Model &m, int l, int bit) {
 
 // ---------------------------------------------------------------- マクロの中身
 
-// Vial のマクロの 1 つを言葉の並びにする (「Hello」と打つ・Enter を押す・0.10 秒待つ など)
+// マクロの 1 つを言葉の並びにする (「Hello」と打つ・Enter を押す・0.10 秒待つ など)
 static std::vector<wstring> macroWords(const Model &m, int idx) {
     std::vector<wstring> out;
     int i = 0, n = 0;
@@ -53,9 +53,16 @@ static std::vector<wstring> macroWords(const Model &m, int idx) {
             if (act >= 1 && act <= 3 && i < m.macroLen) {
                 uint16_t kc = m.macroBuf[i++];
                 out.push_back(keyText(kc) + (act == 1 ? L" を押す" : act == 2 ? L" を押したままにする" : L" を離す"));
-            } else if (act == 4 && i + 1 < m.macroLen) {
-                int ms = (m.macroBuf[i] - 1) + (m.macroBuf[i + 1] - 1) * 255;
-                i += 2;
+            } else if (act == 4 && (!m.isVial || i + 1 < m.macroLen)) {
+                int ms = 0;
+                if (m.isVial) { // Vial 版: 2 バイト
+                    ms = (m.macroBuf[i] - 1) + (m.macroBuf[i + 1] - 1) * 255;
+                    i += 2;
+                } else { // QMK 版: 数字と「|」(例 100|)
+                    for (int k = 0; k < 4 && i < m.macroLen && m.macroBuf[i] >= '0' && m.macroBuf[i] <= '9'; k++) ms = ms * 10 + (m.macroBuf[i++] - '0');
+                    if (i >= m.macroLen || m.macroBuf[i] != '|') break;
+                    i++;
+                }
                 wchar_t b2[32];
                 swprintf(b2, 32, L"%.2f 秒待つ", ms / 1000.0);
                 out.push_back(b2);

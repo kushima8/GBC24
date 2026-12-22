@@ -4,7 +4,7 @@ GBC24 の入力（キー・ジョイスティック／トラックボール・�
 押したキーが光るので、配信の画面に載せたり、自分で割り当てを確かめたりするのに使えます。
 
 Android のスマホやタブレットで使う Android 版は、[Android](Android) フォルダにあります。  
-インストールなしで使えるブラウザ版（Chrome・Edge）は、[https://kushima8.github.io/gbc24_viewer/](https://kushima8.github.io/gbc24_viewer/) で開けます。
+インストールなしで使えるブラウザ版（Chrome・Edge）は、[https://kushima8.github.io/gbc24_viewer/](https://kushima8.github.io/gbc24_viewer/) で開けます（[説明書](https://kushima8.github.io/gbc24_viewer_manual.html)）。
 
 ## 対応環境
 

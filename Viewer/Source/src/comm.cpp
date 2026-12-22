@@ -189,7 +189,11 @@ struct Hid {
         DWORD n = 0;
         if (!WriteFile(h, b.data(), (DWORD)b.size(), &n, &ov)) {
             if (GetLastError() != ERROR_IO_PENDING) return false;
-            if (WaitForSingleObject(evW, 500) != WAIT_OBJECT_0) { CancelIo(h); return false; }
+            if (WaitForSingleObject(evW, 500) != WAIT_OBJECT_0) {
+                CancelIo(h);
+                GetOverlappedResult(h, &ov, &n, TRUE); // 取り消しが終わるまで待つ (先に戻ると、もうない ov と b に書かれることがある)
+                return false;
+            }
             if (!GetOverlappedResult(h, &ov, &n, FALSE)) return false;
         }
         return true;
@@ -471,9 +475,10 @@ static void demoStep() {
     i.speedMax = 50;
     // デモのマクロ 0: 「Hello」と打って Enter、0.1 秒待つ
     {
-        static const uint8_t MAC[] = {'H', 'e', 'l', 'l', 'o', 1, 1, 0x28, 1, 4, 101, 1, 1, 2, 0xE0, 1, 1, 0x06, 1, 3, 0xE0, 0};
-        memcpy(m.macroBuf, MAC, sizeof(MAC));
-        m.macroLen = sizeof(MAC);
+        static const uint8_t MACV[] = {'H', 'e', 'l', 'l', 'o', 1, 1, 0x28, 1, 4, 101, 1, 1, 2, 0xE0, 1, 1, 0x06, 1, 3, 0xE0, 0};                 // Vial 版の形
+        static const uint8_t MACQ[] = {'H', 'e', 'l', 'l', 'o', 1, 1, 0x28, 1, 4, '1', '0', '0', '|', 1, 2, 0xE0, 1, 1, 0x06, 1, 3, 0xE0, 0}; // QMK 版の形
+        m.macroLen = g_demoVial ? sizeof(MACV) : sizeof(MACQ);
+        memcpy(m.macroBuf, g_demoVial ? MACV : MACQ, m.macroLen);
         m.macroCount = 1;
         m.keymapGen = 1;
     }
@@ -537,11 +542,11 @@ struct Poller {
     }
 };
 
-// 対応していないファームや新しすぎるファームのとき: 抜き差しされるか切断を選ばれるまで待つ
+// 対応していないファームや新しすぎるファームのとき: 抜き差しされるか、切断か「選び直す」を選ばれるまで待つ
 static void waitWhile(Link l) {
     uint8_t resp[32];
     setLink(l);
-    while (!g_quit && !g_demo && !g_manualOff) {
+    while (!g_quit && !g_demo && !g_manualOff && !g_reqChoose) {
         waitMs(1000);
         uint8_t t[32] = {0x01};
         if (!viaCmd(t, resp)) break;

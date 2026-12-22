@@ -423,7 +423,13 @@ public class MainActivity extends Activity {
                 if (act >= 1 && act <= 3 && i < m.macroLen) {
                     int kc = m.macroBuf[i++] & 0xFF;
                     out.add(Labels.keyText(kc) + (act == 1 ? " を押す" : act == 2 ? " を押したままにする" : " を離す"));
-                } else if (act == 4 && i + 1 < m.macroLen) {
+                } else if (act == 4 && !m.isVial) { // QMK 版: 待つ時間は数字と「|」(例 100|)
+                    int ms = 0;
+                    for (int k = 0; k < 4 && i < m.macroLen && m.macroBuf[i] >= '0' && m.macroBuf[i] <= '9'; k++) ms = ms * 10 + (m.macroBuf[i++] - '0');
+                    if (i >= m.macroLen || m.macroBuf[i] != '|') break;
+                    i++;
+                    out.add(String.format(Locale.ROOT, "%.2f 秒待つ", ms / 1000.0));
+                } else if (act == 4 && i + 1 < m.macroLen) { // Vial 版: 2 バイト
                     int ms = ((m.macroBuf[i] & 0xFF) - 1) + ((m.macroBuf[i + 1] & 0xFF) - 1) * 255;
                     i += 2;
                     out.add(String.format(Locale.ROOT, "%.2f 秒待つ", ms / 1000.0));
