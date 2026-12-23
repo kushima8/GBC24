@@ -278,17 +278,21 @@ static const wchar_t *const FLICK_CHAR[2][FLICK_COUNT][5] = {
 
 wstring flickRowName(int i, bool alpha) { return FLICK_ROW[alpha ? 1 : 0][i]; }
 
-// 押していない間 (dir = -1) は、倒さない・左・上・右・下の 5 文字を flick に入れる (キーの中央と四方に書く)。英字は大文字で書く。
-// 押している間 (dir = 0 倒していない / 1 上 / 2 右 / 3 下 / 4 左) は、いま選んでいる文字だけを大きく書き、倒している方向を flickDir に入れる (その側に三角を描く)。
-// 文字がない方向に倒しているときは、選んでいる文字がないので、押していない間と同じ 5 文字にする
+// 倒さない・左・上・右・下の 5 文字を flick に入れる (キーの中央と四方に書く)。英字は大文字で書く。
+// 押している間 (dir = 0 倒していない / 1 上 / 2 右 / 3 下 / 4 左) は、いま選んでいる文字が何番目かを flickSel に入れ (その文字だけを大きく濃く書く)、
+// 倒している方向を flickDir に入れる (その側に三角を描く)。文字がない方向に倒しているときは FLICK_NOSEL (どれも大きくしない。三角も出さない)。
+// 押していない間 (dir = -1) は、flickSel は -1
 Lbl flickLabel(int i, bool alpha, int dir) {
     Lbl l;
     const wchar_t *const *chars = FLICK_CHAR[alpha ? 1 : 0][i];
-    wstring row = flickRowName(i, alpha);
-    if (!chars[0]) { l.main = {row}; return l; } // ゛゜小 / a⇔A
-    const wchar_t *ch = dir > 0 ? chars[(dir & 3) + 1] : dir == 0 ? chars[0] : L""; // ファームと同じ並べ替え (上 2 / 右 3 / 下 4 / 左 1)
-    if (ch[0]) { l.main = {ch}; l.flickDir = dir; return l; }
-    l.main = {chars[0]};
+    if (!chars[0]) { l.main = {flickRowName(i, alpha)}; return l; } // ゛゜小 / a⇔A
+    int  n = dir > 0 ? (dir & 3) + 1 : 0;                           // ファームと同じ並べ替え (上 2 / 右 3 / 下 4 / 左 1)
+    bool has = chars[n][0] != 0;
+    l.main = {chars[has ? n : 0]};
     l.flick.assign(chars, chars + 5);
+    if (dir >= 0) {
+        l.flickSel = has ? n : FLICK_NOSEL;
+        l.flickDir = has ? dir : 0;
+    }
     return l;
 }

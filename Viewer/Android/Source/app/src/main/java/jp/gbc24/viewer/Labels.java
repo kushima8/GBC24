@@ -18,13 +18,15 @@ public final class Labels {
         public boolean td, alias;
         /** フリック入力の行キー: 倒さない・左・上・右・下の 5 文字 (キーの中央と四方に書く)。null なら使わない */
         public String[] flick;
+        /** 押している行キーで、いま選んでいる文字が何番目か (その文字だけを大きく濃く書く)。押していなければ -1、文字がない方向なら FLICK_NOSEL */
+        public int flickSel = -1;
         /** フリック入力で倒している方向 (1 上 / 2 右 / 3 下 / 4 左。0 = なし) */
         public int flickDir;
 
         public Lbl copy() {
             Lbl l = new Lbl();
             l.top = new ArrayList<>(top); l.main = new ArrayList<>(main); l.sub = new ArrayList<>(sub); l.line = line;
-            l.kind = kind; l.td = td; l.alias = alias; l.flick = flick; l.flickDir = flickDir;
+            l.kind = kind; l.td = td; l.alias = alias; l.flick = flick; l.flickSel = flickSel; l.flickDir = flickDir;
             return l;
         }
     }
@@ -195,19 +197,24 @@ public final class Labels {
     /** フリック入力の行キーの名前 (i = 0〜11、alpha = 英字か) */
     public static String flickRowName(int i, boolean alpha) { return FLICK_ROW[alpha ? 1 : 0][i]; }
 
-    /** フリック入力の行キーに書く形。
-     *  押していない間 (dir = -1) は、倒さない・左・上・右・下の 5 文字を flick に入れる (キーの中央と四方に書く)。英字は大文字で書く。
-     *  押している間 (dir = 0 倒していない / 1 上 / 2 右 / 3 下 / 4 左) は、いま選んでいる文字だけを大きく書き、倒している方向を flickDir に入れる (その側に三角を描く)。
-     *  文字がない方向に倒しているときは、選んでいる文字がないので、押していない間と同じ 5 文字にする */
+    public static final int FLICK_NOSEL = 5;
+
+    /** フリック入力の行キーに書く形。倒さない・左・上・右・下の 5 文字を flick に入れる (キーの中央と四方に書く)。英字は大文字で書く。
+     *  押している間 (dir = 0 倒していない / 1 上 / 2 右 / 3 下 / 4 左) は、いま選んでいる文字が何番目かを flickSel に入れ (その文字だけを大きく濃く書く)、
+     *  倒している方向を flickDir に入れる (その側に三角を描く)。文字がない方向に倒しているときは FLICK_NOSEL (どれも大きくしない。三角も出さない)。
+     *  押していない間 (dir = -1) は、flickSel は -1 */
     public static Lbl flickLabel(int i, boolean alpha, int dir) {
         Lbl l = new Lbl();
-        String row = flickRowName(i, alpha);
         String[] chars = FLICK_CHAR[alpha ? 1 : 0][i];
-        if (chars == null) { one(l, row, null); return l; }          // ゛゜小 / a⇔A
-        String ch = dir > 0 ? chars[(dir & 3) + 1] : dir == 0 ? chars[0] : "";             // ファームと同じ並べ替え (上 2 / 右 3 / 下 4 / 左 1)
-        if (!ch.isEmpty()) { one(l, ch, null); l.flickDir = dir; return l; }
-        one(l, chars[0], null);
+        if (chars == null) { one(l, flickRowName(i, alpha), null); return l; } // ゛゜小 / a⇔A
+        int n = dir > 0 ? (dir & 3) + 1 : 0;                                   // ファームと同じ並べ替え (上 2 / 右 3 / 下 4 / 左 1)
+        boolean has = !chars[n].isEmpty();
+        one(l, chars[has ? n : 0], null);
         l.flick = chars;
+        if (dir >= 0) {
+            l.flickSel = has ? n : FLICK_NOSEL;
+            l.flickDir = has ? dir : 0;
+        }
         return l;
     }
 

@@ -208,6 +208,8 @@ public class ViewerView extends View {
     private final long[][] keyLit = new long[ROWS][COLS], keyGap = new long[ROWS][COLS];
     private final int[] prevRaw = new int[ROWS];
     private final long[] dirLit = new long[5];
+    /** フリック入力: 最後に対象だった行キー + 1 と、そのとき倒していた方向 */
+    private int lastFlickKey, lastFlickDir;
     private int prevDirs;
     private boolean animInit;
     private int lastCw, lastCcw;
@@ -299,13 +301,24 @@ public class ViewerView extends View {
     Labels.Lbl labelOfCode(Model m, int kc) {
         int f = flickIndex(m, kc);
         if (f >= 0) {
-            // 押している間は、別名称があっても、いま選んでいる文字を出す (゛゜小 は倒さないので名前のまま)
+            // 押している間は、別名称があっても 5 文字を出し、いま選んでいる文字を強調する (゛゜小 は倒さないので名前のまま)
             Proto.State st = m.st;
             boolean held = st.flickKey == f + 1 && f != Labels.FLICK_MARK;
             Labels.Lbl l = Labels.flickLabel(f, st.flickAlpha, held ? st.flickDir : -1);
             return held ? l : withAlias(kc, l);
         }
         return withAlias(kc, Labels.keyLabel(kc, m.tdOf(kc)));
+    }
+
+    /** 光っている行キーの見え方を決める (down = 今も押している)。フリックの対象は、最後に押した行キー 1 つだけ (st.flickKey)。
+     *  押したままでも、もうフリックの対象ではない行キーは枠だけにする (k.weak)。離したあと光が残っている間は、最後に選んでいた文字のまま */
+    private Labels.Lbl flickLook(Model m, int kc, Labels.Lbl l, KeyLook k, boolean down) {
+        int f = flickIndex(m, kc);
+        if (f < 0 || f == Labels.FLICK_MARK) return l;
+        if (m.st.flickKey == f + 1) return down || k.lit ? l : withAlias(kc, Labels.flickLabel(f, m.st.flickAlpha, -1)); // 同じ行キーをほかにも置いているとき、押した方だけ
+        if (!k.lit) return l;
+        if (down) { k.weak = !k.hide; return l; }
+        return l.flick != null ? Labels.flickLabel(f, m.st.flickAlpha, lastFlickKey == f + 1 ? lastFlickDir : 0) : l;
     }
 
     /** 表示するレイヤーでのラベル。透過なら下のレイヤーで効く割り当てを under に入れる */
@@ -328,6 +341,8 @@ public class ViewerView extends View {
 
     private static final class KeyLook {
         boolean lit, dim, blink, hide, faint;
+        /** 押しているが、もうフリックの対象ではないフリック入力の行キー (面は光らせず、枠だけ) */
+        boolean weak;
         float alpha = 1f;
     }
 
@@ -362,6 +377,7 @@ public class ViewerView extends View {
         float u = L.U, gp = GAP * u;
         RectF r = new RectF(L.X(x) + gp, L.Y(y) + gp, L.X(x) + w * u - gp, L.Y(y) + h * u - gp);
         float rad = 0.12f * u, bw = 0.03f * u, a = k.alpha;
+        if (k.weak) k.lit = false;
         if (shadow) fillRound(g, new RectF(r.left + 0.025f * u, r.top + 0.045f * u, r.right + 0.025f * u, r.bottom + 0.045f * u), rad, Color.argb((int) (90 * a), 0, 0, 0));
         if (l.kind == Labels.Lbl.NONE && !k.lit) {
             fillRound(g, r, rad, withA(C_NONE, a));
@@ -370,6 +386,7 @@ public class ViewerView extends View {
             fillRound(g, r, rad, withA(k.lit ? C_ACC : C_KEY, a));
             strokeRound(g, r, rad, withA(k.lit ? C_ACC : C_EDGE, a), bw, l.kind == Labels.Lbl.TRANS && !k.lit && !k.hide);
         }
+        if (k.weak) strokeRound(g, r, rad, withA(C_ACC, a), 0.045f * u, false);
         if (k.blink) strokeRound(g, r, rad, C_ACC2, 0.07f * u, false);
         if (k.hide) return;
         if (l.flickDir > 0) flickMark(g, r, rad, l.flickDir, a);
@@ -382,14 +399,16 @@ public class ViewerView extends View {
         int tc = k.lit ? C_ON : (k.dim ? C_DIM : C_TEXT);
         if (k.faint) a *= 0.45f;
         if (l.flick != null) {
-            // フリック入力の行キー: 中央に「倒さない」の文字、左・上・右・下の端に、その方向へ倒したときの文字
-            float big = 0.28f * u, small = 0.20f * u, off = 0.15f * u;
-            int sc = withA(k.lit ? C_ON : C_DIM, a);
-            Txt.draw(g, l.flick[0], r.centerX(), r.centerY(), big, withA(tc, a), true, 1);
-            Txt.draw(g, l.flick[1], r.left + off, r.centerY(), small, sc, true, 1);
-            Txt.draw(g, l.flick[2], r.centerX(), r.top + off, small, sc, true, 1);
-            Txt.draw(g, l.flick[3], r.right - off, r.centerY(), small, sc, true, 1);
-            Txt.draw(g, l.flick[4], r.centerX(), r.bottom - off, small, sc, true, 1);
+            // フリック入力の行キー: 中央に「倒さない」の文字、左・上・右・下の端に、その方向へ倒したときの文字。
+            // 押している間は、選んでいる文字を大きく濃く、ほかを薄くする (文字の場所は変えない)
+            float off = 0.15f * u, cx = r.centerX(), cy = r.centerY();
+            float[][] at = {{cx, cy}, {r.left + off, cy}, {cx, r.top + off}, {r.right - off, cy}, {cx, r.bottom - off}};
+            int s = l.flickSel, sub = s < 0 ? withA(k.lit ? C_ON : C_DIM, a) : withA(k.lit ? C_ON : C_TEXT, a * 0.55f);
+            for (int i = 0; i < 5; i++) {
+                boolean on = i == (s < 0 ? 0 : s);
+                float size = s < 0 ? (i > 0 ? 0.20f : 0.28f) : on ? (i > 0 ? 0.27f : 0.32f) : (i > 0 ? 0.20f : 0.24f);
+                Txt.draw(g, l.flick[i], at[i][0], at[i][1], size * u, on ? withA(tc, a) : sub, true, 1);
+            }
         } else if (l.kind == Labels.Lbl.TRANS) {
             if (under != null) Txt.label(g, under, fx, fy, fw, fh, KMAX * u, withA(k.lit ? C_ON : C_DIM, a * (k.lit ? 1f : 0.7f)));
         } else if (l.kind == Labels.Lbl.NONE) {
@@ -860,6 +879,7 @@ public class ViewerView extends View {
                 keyLit[r][c] = now;
             }
         }
+        if (live && st.flickKey != 0) { lastFlickKey = st.flickKey; lastFlickDir = st.flickDir; }
         int newDir;
         {
             int dirs = 0;
@@ -935,6 +955,7 @@ public class ViewerView extends View {
             kl.blink = unlockKey(m, k.r, k.c, now);
             kl.hide = hide || (kh && (overlay || !hub.showHiddenNormal));
             kl.faint = !kl.hide && kh;
+            if (m.keymapValid) l = flickLook(m, m.keymap[Math.min(view, m.layerCount - 1)][k.r][k.c], l, kl, live && (st.matrix[k.r] & (1 << k.c)) != 0);
             drawKey(g, L, k.x, k.y, k.w, k.h, l, lu[1], kl, shadow);
             parts.add(new Part(new RectF(L.X(k.x), L.Y(k.y), L.X(k.x + k.w), L.Y(k.y + k.h)), k.r, k.c, -1));
         }

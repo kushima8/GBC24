@@ -526,6 +526,7 @@ struct Anim {
     DWORD keyGap[ROWS][COLS] = {};  // 光っている間に押し直したら、この時刻まで一瞬消す
     uint8_t prevRaw[ROWS] = {};
     DWORD dirLit[5] = {};
+    int   flickKey = 0, flickDir = 0; // フリック入力: 最後に対象だった行キー + 1 と、そのとき倒していた方向
     // ダイヤル
     bool  init = false;
     int   lastCw = 0, lastCcw = 0;
@@ -803,6 +804,7 @@ static Color heatColor(float h, Color base) {
 
 struct KeyLook {
     bool lit = false, dim = false, blink = false, hide = false; // hide = 全部隠す (文字を消す)
+    bool weak = false;    // 押しているが、もうフリックの対象ではないフリック入力の行キー (面は光らせず、枠だけ)
     bool faint = false;   // 隠したキー (通常モードで割り当てを薄く出し、隅に「隠」の印)
     float heat = -1;      // よく押すキーの集計 (0〜1。多いほど濃いオレンジ)
     float cntW = 0;       // 集計の回数の札の幅 (U。右上の角に重ねる)。0 は札なし
@@ -832,6 +834,7 @@ static void drawKey(Graphics &g, const Lay &L, float x, float y, float w, float 
     RectF r(L.X(x) + gp, L.Y(y) + gp, w * u - 2 * gp, h * u - 2 * gp);
     float rad = 0.12f * u, bw = 0.03f * u;
     float a = k.alpha;
+    if (k.weak) k.lit = false;
     if (g_transpNow) fillRound(g, RectF(r.X + 0.025f * u, r.Y + 0.045f * u, r.Width, r.Height), rad, Color((BYTE)(90 * a), 0, 0, 0)); // 薄い影
     if (l.kind == Lbl::None && !k.lit) {
         fillRound(g, r, rad, withA(C_NONE, a));
@@ -842,6 +845,7 @@ static void drawKey(Graphics &g, const Lay &L, float x, float y, float w, float 
         // 全部隠すのときは透過も普通の面にする (実際に効くため)
         strokeRound(g, r, rad, withA(k.lit ? C_ACC : C_EDGE, a), bw, l.kind == Lbl::Trans && !k.lit && !k.hide);
     }
+    if (k.weak) strokeRound(g, r, rad, withA(C_ACC, a), 0.045f * u);
     if (k.blink) strokeRound(g, r, rad, C_ACC2, 0.07f * u);
     if (k.hide) return; // 押したことだけ光らせ、文字と TD の印は出さない
     if (l.flickDir > 0) flickMark(g, r, rad, l.flickDir, a);
@@ -854,15 +858,17 @@ static void drawKey(Graphics &g, const Lay &L, float x, float y, float w, float 
     Color tc = k.lit ? C_ON : (k.dim ? C_DIM : C_TEXT);
     if (k.faint) a *= 0.45f;
     if (!l.flick.empty()) {
-        // フリック入力の行キー: 中央に「倒さない」の文字、左・上・右・下の端に、その方向へ倒したときの文字
-        float big = 0.28f * u, small = 0.20f * u, off = 0.15f * u;
-        float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
-        Color sc = withA(k.lit ? C_ON : C_DIM, a);
-        tx::draw(g, l.flick[0], cx, cy, big, withA(tc, a), true, 1);
-        tx::draw(g, l.flick[1], r.X + off, cy, small, sc, true, 1);
-        tx::draw(g, l.flick[2], cx, r.Y + off, small, sc, true, 1);
-        tx::draw(g, l.flick[3], r.GetRight() - off, cy, small, sc, true, 1);
-        tx::draw(g, l.flick[4], cx, r.GetBottom() - off, small, sc, true, 1);
+        // フリック入力の行キー: 中央に「倒さない」の文字、左・上・右・下の端に、その方向へ倒したときの文字。
+        // 押している間は、選んでいる文字を大きく濃く、ほかを薄くする (文字の場所は変えない)
+        float  off = 0.15f * u, cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+        int    s = l.flickSel;
+        PointF at[5] = {PointF(cx, cy), PointF(r.X + off, cy), PointF(cx, r.Y + off), PointF(r.GetRight() - off, cy), PointF(cx, r.GetBottom() - off)};
+        Color  sub = s < 0 ? withA(k.lit ? C_ON : C_DIM, a) : withA(k.lit ? C_ON : C_TEXT, a * 0.55f);
+        for (int i = 0; i < 5; i++) {
+            bool  on = i == (s < 0 ? 0 : s);
+            float size = s < 0 ? (i ? 0.20f : 0.28f) : on ? (i ? 0.27f : 0.32f) : (i ? 0.20f : 0.24f);
+            tx::draw(g, l.flick[i], at[i].X, at[i].Y, size * u, on ? withA(tc, a) : sub, true, 1);
+        }
     } else if (l.kind == Lbl::Trans) {
         if (under) tx::label(g, *under, fx, fy, fw, fh, KMAX * u, withA(k.lit ? C_ON : C_DIM, a * (k.lit ? 1.0f : 0.7f)));
     } else if (l.kind == Lbl::None) {
@@ -954,7 +960,7 @@ static TdDef tdOf(const Model &m, uint16_t kc) {
 static Lbl labelOfCode(const Model &m, uint16_t kc) {
     int f = flickIndex(m, kc);
     if (f >= 0) {
-        // 押している間は、別名称があっても、いま選んでいる文字を出す (゛゜小 は倒さないので名前のまま)
+        // 押している間は、別名称があっても 5 文字を出し、いま選んでいる文字を強調する (゛゜小 は倒さないので名前のまま)
         const State &st = m.st;
         bool held = st.flickKey == f + 1 && f != FLICK_MARK;
         Lbl  l = flickLabel(f, st.flickAlpha, held ? st.flickDir : -1);
@@ -962,6 +968,20 @@ static Lbl labelOfCode(const Model &m, uint16_t kc) {
     }
     TdDef td = tdOf(m, kc);
     return withAlias(kc, keyLabel(kc, &td));
+}
+
+// 光っている行キーの見え方を決める (down = 今も押している)。フリックの対象は、最後に押した行キー 1 つだけ (st.flickKey)。
+// 押したままでも、もうフリックの対象ではない行キーは枠だけにする (k.weak)。離したあと光が残っている間は、最後に選んでいた文字のまま
+static void flickLook(const Model &m, uint16_t kc, Lbl &l, KeyLook &k, bool down) {
+    int f = flickIndex(m, kc);
+    if (f < 0 || f == FLICK_MARK) return;
+    if (m.st.flickKey == f + 1) { // 同じ行キーをほかにも置いているとき、押した方だけ
+        if (!down && !k.lit) l = withAlias(kc, flickLabel(f, m.st.flickAlpha, -1));
+    } else if (k.lit && down) {
+        k.weak = !k.hide;
+    } else if (k.lit && !l.flick.empty()) {
+        l = flickLabel(f, m.st.flickAlpha, g_anim.flickKey == f + 1 ? g_anim.flickDir : 0);
+    }
 }
 
 // 表示するレイヤーでのラベル。透過なら下のレイヤーで実際に効く割り当てを under に入れる
@@ -1798,6 +1818,7 @@ static void paintBody(Graphics &g, int cw, int ch) {
             g_anim.keyLit[r][c] = now;
         }
     }
+    if (live && st.flickKey) { g_anim.flickKey = st.flickKey; g_anim.flickDir = st.flickDir; }
     int newDir = 0; // 今回新しく倒した十字の向き (デジタル)
     {
         static int prevDirs = 0;
@@ -1897,6 +1918,7 @@ static void paintBody(Graphics &g, int cw, int ch) {
         kl.faint = !kl.hide && kh;
         kl.heat = bandHeat(hidBit(k.r, k.c));
         kl.cntW = bandCountWAt(hidBit(k.r, k.c));
+        if (m.keymapValid) flickLook(m, m.keymap[std::min(view, m.layerCount - 1)][k.r][k.c], l, kl, live && (st.matrix[k.r] & (1 << k.c)));
         drawKey(g, L, k.x, k.y, k.w, k.h, l, hu ? &under : nullptr, kl);
         g_parts.push_back({RectF(L.X(k.x), L.Y(k.y), k.w * u, k.h * u), k.r, k.c, -1});
     }
@@ -2202,11 +2224,11 @@ static void trayAdd(HWND hwnd, HINSTANCE inst) {
     g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     g_nid.uCallbackMessage = WM_TRAY;
     g_nid.hIcon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
-    wcscpy(g_nid.szTip, L"GBC24 Viewer 1.3.0");
+    wcscpy(g_nid.szTip, L"GBC24 Viewer 1.4.0");
     Shell_NotifyIconW(NIM_ADD, &g_nid);
 }
 static void trayTip(Link l) {
-    swprintf(g_nid.szTip, 128, L"GBC24 Viewer 1.3.0 — %ls", linkWord(l));
+    swprintf(g_nid.szTip, 128, L"GBC24 Viewer 1.4.0 — %ls", linkWord(l));
     NOTIFYICONDATAW n = g_nid;
     n.uFlags = NIF_TIP;
     Shell_NotifyIconW(NIM_MODIFY, &n);
