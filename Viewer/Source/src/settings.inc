@@ -1007,7 +1007,7 @@ static void tabAbout(Ctx &c) {
         tx::draw(c.g, b, c.x0 + 150 * S, c.y + 14 * S, c.fs * 0.9f, TX, false, 0);
         c.y += 28 * S;
     };
-    line(L"版", L"1.4.1");
+    line(L"版", L"1.4.2");
     {
         Model m;
         EnterCriticalSection(&g_lock);

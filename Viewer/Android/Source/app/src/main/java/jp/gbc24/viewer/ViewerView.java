@@ -208,9 +208,9 @@ public class ViewerView extends View {
     private final long[][] keyLit = new long[ROWS][COLS], keyGap = new long[ROWS][COLS];
     private final int[] prevRaw = new int[ROWS];
     private final long[] dirLit = new long[5];
-    /** フリック入力: 行キーごとの、最後の見え方 (held = 押していた / weak = 枠だけだった / dir = 倒していた方向 / done = 倒してから中心に戻した) */
+    /** フリック入力: 行キーごとの、最後の見え方 (held = 押していた / weak = 枠だけだった / dir = 選んでいた文字の方向 / tap = トグル入力で選んでいた / done = 倒してから中心に戻した) */
     private static final class FlickMem {
-        boolean held, weak, done;
+        boolean held, weak, done, tap;
         int dir;
     }
     private final FlickMem[] flickMem = new FlickMem[ROWS * COLS];
@@ -295,10 +295,18 @@ public class ViewerView extends View {
         return Labels.keyText(kc);
     }
 
-    /** フリック入力の行キー (Remap は User 0〜11、Vial 版は Flick Aa の後ろの 12 個) なら何番目か。対応していないファームや、ほかのキーなら -1 */
+    /** 押している行キー f で、いま選んでいる文字の方向と、トグル入力で選んでいるか ({方向, 0 / 1})。
+     *  トラックボール構成は、押した時点で出した文字がそのまま入っている。ジョイスティック構成のトグル入力は離したときに文字を出すので、
+     *  同じ行キーを続けて押している間は「直前に出した文字の次」 */
+    private static int[] flickPick(Proto.State st, int f) {
+        if (st.flickTap || st.flickDir != 0 || st.flickKey != f + 1 || (st.flickTog & 0x0F) != f + 1) return new int[] {st.flickDir, st.flickTap ? 1 : 0};
+        return new int[] {Proto.flickPosDir(Labels.flickNextPos(f, st.flickAlpha, (st.flickTog >> 4) & 0x07)), 1};
+    }
+
+    /** フリック入力の行キー (Remap は User 0〜11、Vial 版は Flick Tog の後ろの 12 個。トグル入力がない前のファームは Flick Aa の後ろの 12 個) なら何番目か。対応していないファームや、ほかのキーなら -1 */
     private static int flickIndex(Model m, int kc) {
         if (!m.info.valid || !m.info.flick) return -1;
-        int i = kc - (kc < Labels.FLICK_FIRST ? Labels.FLICK_FIRST_VIAL : Labels.FLICK_FIRST);
+        int i = kc - (kc >= Labels.FLICK_FIRST ? Labels.FLICK_FIRST : m.info.flickTog ? Labels.FLICK_FIRST_VIAL : Labels.FLICK_FIRST_VIAL_OLD);
         return i >= 0 && i < Labels.FLICK_COUNT ? i : -1;
     }
 
@@ -308,7 +316,8 @@ public class ViewerView extends View {
             // 押している間は、別名称があっても 5 文字を出し、いま選んでいる文字を強調する (゛゜小 は倒さないので名前のまま)
             Proto.State st = m.st;
             boolean held = st.flickKey == f + 1 && f != Labels.FLICK_MARK;
-            Labels.Lbl l = Labels.flickLabel(f, st.flickAlpha, held ? st.flickDir : -1);
+            int[] p = flickPick(st, f);
+            Labels.Lbl l = Labels.flickLabel(f, st.flickAlpha, held ? p[0] : -1, p[1] != 0);
             return held ? l : withAlias(kc, l);
         }
         return withAlias(kc, Labels.keyLabel(kc, m.tdOf(kc)));
@@ -324,24 +333,26 @@ public class ViewerView extends View {
         FlickMem mem = flickMem[r * COLS + c];
         if (mem == null) mem = flickMem[r * COLS + c] = new FlickMem();
         if (!k.lit || (down && !mem.held)) {
-            mem.weak = mem.done = false;
+            mem.weak = mem.done = mem.tap = false;
             mem.dir = 0;
         }
         if (down) {
             mem.weak = m.st.flickKey != f + 1;
             if (!mem.weak) {
-                mem.done = m.st.flickDir == 0 && (mem.done || mem.dir > 0);
-                mem.dir = m.st.flickDir;
+                int[] p = flickPick(m.st, f);
+                mem.done = p[1] == 0 && p[0] == 0 && (mem.done || (mem.dir > 0 && !mem.tap));
+                mem.dir = p[0];
+                mem.tap = p[1] != 0;
             }
         }
         mem.held = down;
         if (m.st.flickKey == f + 1) {
-            if (!down && !k.lit) return withAlias(kc, Labels.flickLabel(f, m.st.flickAlpha, -1)); // 同じ行キーをほかにも置いているとき、押した方だけ
+            if (!down && !k.lit) return withAlias(kc, Labels.flickLabel(f, m.st.flickAlpha, -1, false)); // 同じ行キーをほかにも置いているとき、押した方だけ
         } else {
             if (!k.lit) return l;
             if (mem.weak) { k.weak = !k.hide; return l; }
             if (l.flick == null) return l;
-            l = Labels.flickLabel(f, m.st.flickAlpha, mem.dir);
+            l = Labels.flickLabel(f, m.st.flickAlpha, mem.dir, mem.tap);
         }
         if (mem.done && l.flick != null) l.flickSel = Labels.FLICK_NOSEL;
         return l;

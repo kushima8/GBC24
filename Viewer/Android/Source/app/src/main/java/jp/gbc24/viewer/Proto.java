@@ -48,6 +48,8 @@ public final class Proto {
         /** フリック入力 (情報の flick が立っているファームだけ。それ以外は 0 のまま) */
         public boolean flickAlpha;        // 英字 (false = かな)
         public int flickKey, flickDir;    // 押している行キー + 1 (0 = なし。User 0 が 1) / 倒している方向 (0 なし / 1 上 / 2 右 / 3 下 / 4 左)
+        public boolean flickTap;          // トラックボール構成 (トグル入力だけ)。flickDir は、倒している方向ではなく、いま出した文字の方向
+        public int flickTog;              // ジョイスティック構成のトグル入力: bit0-3 直前に出した行キー + 1 (0 = 次は新しい文字) / bit4-6 その文字の位置 (0 中央 / 1 左 / 2 上 / 3 右 / 4 下)
         public boolean tbScroll, tbAmlEnabled, tbHaveBall;
         public int tbTotalX, tbTotalY;
 
@@ -59,12 +61,15 @@ public final class Proto {
             s.encCw = encCw; s.encCcw = encCcw;
             s.tdIndex = tdIndex; s.tdCount = tdCount; s.tdPressed = tdPressed; s.tdFinished = tdFinished;
             s.joyMode = joyMode; s.joyCal = joyCal; s.joyDir = joyDir; s.joyRawX = joyRawX; s.joyRawY = joyRawY;
-            s.flickAlpha = flickAlpha; s.flickKey = flickKey; s.flickDir = flickDir;
+            s.flickAlpha = flickAlpha; s.flickKey = flickKey; s.flickDir = flickDir; s.flickTap = flickTap; s.flickTog = flickTog;
             s.tbScroll = tbScroll; s.tbAmlEnabled = tbAmlEnabled; s.tbHaveBall = tbHaveBall;
             s.tbTotalX = tbTotalX; s.tbTotalY = tbTotalY;
             return s;
         }
     }
+
+    /** 行キーの文字の位置 (0 中央 / 1 左 / 2 上 / 3 右 / 4 下) → 倒す方向 (0 なし / 1 上 / 2 右 / 3 下 / 4 左) */
+    public static int flickPosDir(int pos) { return pos >= 1 && pos <= 4 ? ((pos + 2) & 3) + 1 : 0; }
 
     public static State parseState(byte[] r) {
         State s = new State();
@@ -91,7 +96,12 @@ public final class Proto {
             s.flickAlpha = (u8(r, 15) & 0x80) != 0;
             s.flickDir = (u8(r, 15) >> 4) & 0x07;
             s.flickKey = u8(r, 15) & 0x0F;
+            s.flickTog = u8(r, 24);
         } else if (s.pointing == PT_TRACKBALL) {
+            s.flickAlpha = (u8(r, 15) & 0x80) != 0;
+            s.flickDir = flickPosDir((u8(r, 15) >> 4) & 0x07);
+            s.flickKey = u8(r, 15) & 0x0F;
+            s.flickTap = true;
             s.tbScroll = (u8(r, 16) & 1) != 0;
             s.tbAmlEnabled = (u8(r, 16) & 2) != 0;
             s.tbHaveBall = (u8(r, 16) & 4) != 0;
@@ -163,6 +173,7 @@ public final class Proto {
         public int version, pointing, mcu = 0xFF;
         public boolean oled, tapDance, oneShot, aml;
         public boolean flick; // フリック入力に対応したファーム (状態の [15] を返す)
+        public boolean flickTog; // トグル入力のキー (QK_KB_31) があるファーム。Vial 版の行キーは、これがあれば 0x7E20 から、なければ 0x7E1F から
         public int year, month, day, hour, minute;
         public int speedMin = 1, speedMax = 50, speedStep = 5, speedDefault = 15;
         public int[] dzMin = {6, 4, 2}, dzMax = {90, 90, 90}, dzDefault = {54, 24, 12};
@@ -175,7 +186,7 @@ public final class Proto {
             Info i = new Info();
             i.valid = valid; i.version = version; i.pointing = pointing; i.mcu = mcu;
             i.oled = oled; i.tapDance = tapDance; i.oneShot = oneShot; i.aml = aml;
-            i.flick = flick;
+            i.flick = flick; i.flickTog = flickTog;
             i.year = year; i.month = month; i.day = day; i.hour = hour; i.minute = minute;
             i.speedMin = speedMin; i.speedMax = speedMax; i.speedStep = speedStep; i.speedDefault = speedDefault;
             i.dzMin = dzMin.clone(); i.dzMax = dzMax.clone(); i.dzDefault = dzDefault.clone(); i.dzStep = dzStep;
@@ -197,6 +208,7 @@ public final class Proto {
         i.oneShot = (u8(r, 6) & 4) != 0;
         i.aml = (u8(r, 6) & 8) != 0;
         i.flick = (u8(r, 6) & 0x10) != 0;
+        i.flickTog = (u8(r, 6) & 0x20) != 0;
         i.year = u8(r, 7); i.month = u8(r, 8); i.day = u8(r, 9); i.hour = u8(r, 10); i.minute = u8(r, 11);
         if (i.pointing == PT_JOYSTICK) {
             i.speedMin = u8(r, 12); i.speedMax = u8(r, 13); i.speedStep = u8(r, 14); i.speedDefault = u8(r, 15);

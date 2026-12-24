@@ -66,6 +66,7 @@ public final class Labels {
         {"マウス\n速度－", "Joy Spd-"}, {"デッド\nゾーン＋", "Joy DZ+"}, {"デッド\nゾーン－", "Joy DZ-"}, {"デッドゾーン\n初期化", "Joy DZRst"},
         {"設定を表示", "Config Show"}, {"キャリブ\nレーション", "Joy Calib"}, {"斜め入力\n切替", "Joy Diag"}, {"斜め\nしきい値＋", "Joy T+"},
         {"斜め\nしきい値－", "Joy T-"}, {"斜めしきい値\n初期化", "Joy TRst"}, {"かな⇔英字", "Flick あa"},
+        {"トグル入力\n切替", "Flick Tog"},
     };
 
     private static Object[] findJp(int kc) {
@@ -179,7 +180,7 @@ public final class Labels {
 
     // ============================================================ フリック入力 (行キーは User 0〜11。ファームの flick_sym・flick_out と同じ並び)
 
-    public static final int FLICK_FIRST = 0x7E40, FLICK_FIRST_VIAL = 0x7E1F, FLICK_COUNT = 12, FLICK_MARK = 9;
+    public static final int FLICK_FIRST = 0x7E40, FLICK_FIRST_VIAL = 0x7E20, FLICK_FIRST_VIAL_OLD = 0x7E1F, FLICK_COUNT = 12, FLICK_MARK = 9;
     private static final String[][] FLICK_ROW = {
         {"あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "゛゜小", "わ", "、。?!"},
         {"@-_/", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "a⇔A", "'\":;", ".,?!"},
@@ -202,8 +203,9 @@ public final class Labels {
     /** フリック入力の行キーに書く形。倒さない・左・上・右・下の 5 文字を flick に入れる (キーの中央と四方に書く)。英字は大文字で書く。
      *  押している間 (dir = 0 倒していない / 1 上 / 2 右 / 3 下 / 4 左) は、いま選んでいる文字が何番目かを flickSel に入れ (その文字だけを大きく濃く書く)、
      *  倒している方向を flickDir に入れる (その側に三角を描く)。文字がない方向に倒しているときは FLICK_NOSEL (どれも大きくしない。三角も出さない)。
+     *  トグル入力で選んでいるとき (tap) は、倒していないので flickDir は 0 のまま (三角を出さない)。
      *  押していない間 (dir = -1) は、flickSel は -1 */
-    public static Lbl flickLabel(int i, boolean alpha, int dir) {
+    public static Lbl flickLabel(int i, boolean alpha, int dir, boolean tap) {
         Lbl l = new Lbl();
         String[] chars = FLICK_CHAR[alpha ? 1 : 0][i];
         if (chars == null) { one(l, flickRowName(i, alpha), null); return l; } // ゛゜小 / a⇔A
@@ -213,9 +215,17 @@ public final class Labels {
         l.flick = chars;
         if (dir >= 0) {
             l.flickSel = has ? n : FLICK_NOSEL;
-            l.flickDir = has ? dir : 0;
+            l.flickDir = has && !tap ? dir : 0;
         }
         return l;
+    }
+
+    /** トグル入力で、直前に出した文字の位置 pos (0 中央 / 1 左 / 2 上 / 3 右 / 4 下) の次の文字の位置。
+     *  文字のない位置と、や行の（ ）は飛ばす (ファームの flick_send と同じ) */
+    public static int flickNextPos(int i, boolean alpha, int pos) {
+        String[] chars = FLICK_CHAR[alpha ? 1 : 0][i];
+        do { pos = pos >= 4 ? 0 : pos + 1; } while (pos != 0 && (chars[pos].isEmpty() || (i == 7 && !alpha && (pos & 1) != 0)));
+        return pos;
     }
 
     /** キーの上に書く形 */

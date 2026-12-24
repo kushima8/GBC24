@@ -55,10 +55,15 @@ struct State {
     // フリック入力 (情報の flick が立っているファームだけ。それ以外は 0 のまま)
     bool     flickAlpha = false;          // 英字 (false = かな)
     uint8_t  flickKey = 0, flickDir = 0;  // 押している行キー + 1 (0 = なし。User 0 が 1) / 倒している方向 (0 なし / 1 上 / 2 右 / 3 下 / 4 左)
+    bool     flickTap = false;            // トラックボール構成 (トグル入力だけ)。flickDir は、倒している方向ではなく、いま出した文字の方向
+    uint8_t  flickTog = 0;                // ジョイスティック構成のトグル入力: bit0-3 直前に出した行キー + 1 (0 = 次は新しい文字) / bit4-6 その文字の位置 (0 中央 / 1 左 / 2 上 / 3 右 / 4 下)
     // トラックボール構成
     bool     tbScroll = false, tbAmlEnabled = false, tbHaveBall = false;
     uint16_t tbTotalX = 0, tbTotalY = 0;
 };
+
+// 行キーの文字の位置 (0 中央 / 1 左 / 2 上 / 3 右 / 4 下) → 倒す方向 (0 なし / 1 上 / 2 右 / 3 下 / 4 左)
+inline uint8_t flickPosDir(uint8_t pos) { return pos >= 1 && pos <= 4 ? (uint8_t)(((pos + 2) & 3) + 1) : 0; }
 
 // 入力中の方向 [17] を方向ごとの印にする (bit0 上 / bit1 右 / bit2 下 / bit3 左)。
 // 版 2 は方向ごとの印の合計 (斜めは 2 方向。例 ↗ = 3)、版 1 は 0 なし 1 上 2 右 3 下 4 左 の数
@@ -89,7 +94,12 @@ inline void parseState(const uint8_t *r, State &s) {
         s.flickAlpha = (r[15] & 0x80) != 0;
         s.flickDir = (r[15] >> 4) & 0x07;
         s.flickKey = r[15] & 0x0F;
+        s.flickTog = r[24];
     } else if (s.pointing == Pointing::Trackball) {
+        s.flickAlpha = (r[15] & 0x80) != 0;
+        s.flickDir = flickPosDir((r[15] >> 4) & 0x07);
+        s.flickKey = r[15] & 0x0F;
+        s.flickTap = true;
         s.tbScroll = (r[16] & 1) != 0;
         s.tbAmlEnabled = (r[16] & 2) != 0;
         s.tbHaveBall = (r[16] & 4) != 0;
@@ -155,6 +165,7 @@ struct Info {
     uint8_t  mcu = 0xFF; // 0 ATmega32U4 / 1 RP2040
     bool     oled = false, tapDance = false, oneShot = false, aml = false;
     bool     flick = false; // フリック入力に対応したファーム (状態の [15] を返す)
+    bool     flickTog = false; // トグル入力のキー (QK_KB_31) があるファーム。Vial 版の行キーは、これがあれば 0x7E20 から、なければ 0x7E1F から
     uint8_t  year = 0, month = 0, day = 0, hour = 0, minute = 0;
     // ジョイスティック構成
     uint8_t  speedMin = 1, speedMax = 50, speedStep = 5, speedDefault = 15;
@@ -178,6 +189,7 @@ inline void parseInfo(const uint8_t *r, Info &i) {
     i.oneShot = (r[6] & 4) != 0;
     i.aml = (r[6] & 8) != 0;
     i.flick = (r[6] & 0x10) != 0;
+    i.flickTog = (r[6] & 0x20) != 0;
     i.year = r[7]; i.month = r[8]; i.day = r[9]; i.hour = r[10]; i.minute = r[11];
     if (i.pointing == Pointing::Joystick) {
         i.speedMin = r[12]; i.speedMax = r[13]; i.speedStep = r[14]; i.speedDefault = r[15];

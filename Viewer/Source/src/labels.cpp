@@ -29,7 +29,7 @@ static const Jp JP[] = {
     {0x7C00, L"書き込み\nモード", L"Boot"}, {0x7C01, L"再起動", L"Reboot"}, {0x7C03, L"設定の消去", L"EEClr"},
 };
 
-// GBC24 独自のキー (QK_KB_0〜30。vial.json の customKeycodes と同じ並び)。「\n」はキーの上で 2 行に分ける所 (「 \n」は 1 行で書くときに空白を残す)
+// GBC24 独自のキー (QK_KB_0〜31。vial.json の customKeycodes と同じ並び)。「\n」はキーの上で 2 行に分ける所 (「 \n」は 1 行で書くときに空白を残す)
 static const Jp CUSTOM[] = {
     {0, L"ボール\n初期化", L"Ball Rst"}, {1, L"設定保存", L"Ball Save"}, {2, L"CPI +100", L"CPI+100"}, {3, L"CPI -100", L"CPI-100"},
     {4, L"CPI +1000", L"CPI+1k"}, {5, L"CPI -1000", L"CPI-1k"}, {6, L"スクロール\n切替", L"Scrl TO"}, {7, L"押す間\nスクロール", L"Scrl MO"},
@@ -40,7 +40,7 @@ static const Jp CUSTOM[] = {
     {20, L"マウス\n速度－", L"Joy Spd-"}, {21, L"デッド\nゾーン＋", L"Joy DZ+"}, {22, L"デッド\nゾーン－", L"Joy DZ-"},
     {23, L"デッドゾーン\n初期化", L"Joy DZRst"}, {24, L"設定を表示", L"Config Show"}, {25, L"キャリブ\nレーション", L"Joy Calib"},
     {26, L"斜め入力\n切替", L"Joy Diag"}, {27, L"斜め\nしきい値＋", L"Joy T+"}, {28, L"斜め\nしきい値－", L"Joy T-"}, {29, L"斜めしきい値\n初期化", L"Joy TRst"},
-    {30, L"かな⇔英字", L"Flick あa"},
+    {30, L"かな⇔英字", L"Flick あa"}, {31, L"トグル入力\n切替", L"Flick Tog"},
 };
 
 static const Jp *findJp(uint16_t kc) {
@@ -281,8 +281,9 @@ wstring flickRowName(int i, bool alpha) { return FLICK_ROW[alpha ? 1 : 0][i]; }
 // 倒さない・左・上・右・下の 5 文字を flick に入れる (キーの中央と四方に書く)。英字は大文字で書く。
 // 押している間 (dir = 0 倒していない / 1 上 / 2 右 / 3 下 / 4 左) は、いま選んでいる文字が何番目かを flickSel に入れ (その文字だけを大きく濃く書く)、
 // 倒している方向を flickDir に入れる (その側に三角を描く)。文字がない方向に倒しているときは FLICK_NOSEL (どれも大きくしない。三角も出さない)。
+// トグル入力で選んでいるとき (tap) は、倒していないので flickDir は 0 のまま (三角を出さない)。
 // 押していない間 (dir = -1) は、flickSel は -1
-Lbl flickLabel(int i, bool alpha, int dir) {
+Lbl flickLabel(int i, bool alpha, int dir, bool tap) {
     Lbl l;
     const wchar_t *const *chars = FLICK_CHAR[alpha ? 1 : 0][i];
     if (!chars[0]) { l.main = {flickRowName(i, alpha)}; return l; } // ゛゜小 / a⇔A
@@ -292,7 +293,15 @@ Lbl flickLabel(int i, bool alpha, int dir) {
     l.flick.assign(chars, chars + 5);
     if (dir >= 0) {
         l.flickSel = has ? n : FLICK_NOSEL;
-        l.flickDir = has ? dir : 0;
+        l.flickDir = has && !tap ? dir : 0;
     }
     return l;
+}
+
+// トグル入力で、直前に出した文字の位置 pos (0 中央 / 1 左 / 2 上 / 3 右 / 4 下) の次の文字の位置。
+// 文字のない位置と、や行の（ ）は飛ばす (ファームの flick_send と同じ)
+int flickNextPos(int i, bool alpha, int pos) {
+    const wchar_t *const *chars = FLICK_CHAR[alpha ? 1 : 0][i];
+    do { pos = pos >= 4 ? 0 : pos + 1; } while (pos && (!chars[pos][0] || (i == 7 && !alpha && (pos & 1))));
+    return pos;
 }

@@ -526,8 +526,8 @@ struct Anim {
     DWORD keyGap[ROWS][COLS] = {};  // 光っている間に押し直したら、この時刻まで一瞬消す
     uint8_t prevRaw[ROWS] = {};
     DWORD dirLit[5] = {};
-    struct FlickMem { bool held = false, weak = false, done = false; int dir = 0; };
-    FlickMem flick[ROWS][COLS];   // フリック入力: 行キーごとの、最後の見え方 (held = 押していた / weak = 枠だけだった / dir = 倒していた方向 / done = 倒してから中心に戻した)
+    struct FlickMem { bool held = false, weak = false, done = false, tap = false; int dir = 0; };
+    FlickMem flick[ROWS][COLS];   // フリック入力: 行キーごとの、最後の見え方 (held = 押していた / weak = 枠だけだった / dir = 選んでいた文字の方向 / tap = トグル入力で選んでいた / done = 倒してから中心に戻した)
     // ダイヤル
     bool  init = false;
     int   lastCw = 0, lastCcw = 0;
@@ -928,10 +928,10 @@ static wstring aliasText(uint16_t kc) {
     }
     return keyText(kc);
 }
-// フリック入力の行キー (Remap は User 0〜11、Vial 版は Flick Aa の後ろの 12 個) なら何番目か。対応していないファームや、ほかのキーなら -1
+// フリック入力の行キー (Remap は User 0〜11、Vial 版は Flick Tog の後ろの 12 個。トグル入力がない前のファームは Flick Aa の後ろの 12 個) なら何番目か。対応していないファームや、ほかのキーなら -1
 static int flickIndex(const Model &m, uint16_t kc) {
     if (!m.info.valid || !m.info.flick) return -1;
-    int i = kc - (kc < FLICK_FIRST ? FLICK_FIRST_VIAL : FLICK_FIRST);
+    int i = kc - (kc >= FLICK_FIRST ? FLICK_FIRST : m.info.flickTog ? FLICK_FIRST_VIAL : FLICK_FIRST_VIAL_OLD);
     return i >= 0 && i < FLICK_COUNT ? i : -1;
 }
 // 履歴に積む 1 行の名前。フリック入力の行キーは、別名称がなければ行の名前 (今が かな か英字かで変わる)
@@ -957,6 +957,15 @@ static TdDef tdOf(const Model &m, uint16_t kc) {
     return d;
 }
 
+// 押している行キー f で、いま選んでいる文字の方向と、トグル入力で選んでいるか。
+// トラックボール構成は、押した時点で出した文字がそのまま入っている。ジョイスティック構成のトグル入力は離したときに文字を出すので、
+// 同じ行キーを続けて押している間は「直前に出した文字の次」
+struct FlickPick { int dir; bool tap; };
+static FlickPick flickPick(const State &st, int f) {
+    if (st.flickTap || st.flickDir || st.flickKey != f + 1 || (st.flickTog & 0x0F) != f + 1) return {st.flickDir, st.flickTap};
+    return {flickPosDir((uint8_t)flickNextPos(f, st.flickAlpha, (st.flickTog >> 4) & 0x07)), true};
+}
+
 // キーコードから、キーの上に書く形を作る (別名称・フリック入力の行キーを含む)
 static Lbl labelOfCode(const Model &m, uint16_t kc) {
     int f = flickIndex(m, kc);
@@ -964,7 +973,8 @@ static Lbl labelOfCode(const Model &m, uint16_t kc) {
         // 押している間は、別名称があっても 5 文字を出し、いま選んでいる文字を強調する (゛゜小 は倒さないので名前のまま)
         const State &st = m.st;
         bool held = st.flickKey == f + 1 && f != FLICK_MARK;
-        Lbl  l = flickLabel(f, st.flickAlpha, held ? st.flickDir : -1);
+        FlickPick p = flickPick(st, f);
+        Lbl  l = flickLabel(f, st.flickAlpha, held ? p.dir : -1, p.tap);
         return held ? l : withAlias(kc, l);
     }
     TdDef td = tdOf(m, kc);
@@ -982,7 +992,11 @@ static void flickLook(const Model &m, uint16_t kc, Lbl &l, KeyLook &k, bool down
     if (!k.lit || (down && !mem.held)) mem = Anim::FlickMem();
     if (down) {
         mem.weak = m.st.flickKey != f + 1;
-        if (!mem.weak) { mem.done = !m.st.flickDir && (mem.done || mem.dir > 0); mem.dir = m.st.flickDir; }
+        if (!mem.weak) {
+            FlickPick p = flickPick(m.st, f);
+            mem.done = !p.tap && !p.dir && (mem.done || (mem.dir > 0 && !mem.tap));
+            mem.dir = p.dir; mem.tap = p.tap;
+        }
     }
     mem.held = down;
     if (m.st.flickKey == f + 1) {
@@ -991,7 +1005,7 @@ static void flickLook(const Model &m, uint16_t kc, Lbl &l, KeyLook &k, bool down
         if (!k.lit) return;
         if (mem.weak) { k.weak = !k.hide; return; }
         if (l.flick.empty()) return;
-        l = flickLabel(f, m.st.flickAlpha, mem.dir);
+        l = flickLabel(f, m.st.flickAlpha, mem.dir, mem.tap);
     }
     if (mem.done && !l.flick.empty()) l.flickSel = FLICK_NOSEL;
 }
@@ -2235,11 +2249,11 @@ static void trayAdd(HWND hwnd, HINSTANCE inst) {
     g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     g_nid.uCallbackMessage = WM_TRAY;
     g_nid.hIcon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
-    wcscpy(g_nid.szTip, L"GBC24 Viewer 1.4.1");
+    wcscpy(g_nid.szTip, L"GBC24 Viewer 1.4.2");
     Shell_NotifyIconW(NIM_ADD, &g_nid);
 }
 static void trayTip(Link l) {
-    swprintf(g_nid.szTip, 128, L"GBC24 Viewer 1.4.1 — %ls", linkWord(l));
+    swprintf(g_nid.szTip, 128, L"GBC24 Viewer 1.4.2 — %ls", linkWord(l));
     NOTIFYICONDATAW n = g_nid;
     n.uFlags = NIF_TIP;
     Shell_NotifyIconW(NIM_MODIFY, &n);

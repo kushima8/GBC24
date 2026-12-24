@@ -24,9 +24,10 @@ struct TdDef { uint16_t act[4]; bool valid; };         // 1 回・長押し・2 
 
 wstring basicName(uint16_t kc);                        // 1 行の短い名前 (修飾キー＋キーは「Ctrl+Z」)
 // フリック入力 (行キーは User 0〜11)
-constexpr int FLICK_FIRST = 0x7E40, FLICK_FIRST_VIAL = 0x7E1F, FLICK_COUNT = 12, FLICK_MARK = 9, FLICK_NOSEL = 5;
+constexpr int FLICK_FIRST = 0x7E40, FLICK_FIRST_VIAL = 0x7E20, FLICK_FIRST_VIAL_OLD = 0x7E1F, FLICK_COUNT = 12, FLICK_MARK = 9, FLICK_NOSEL = 5;
 wstring flickRowName(int i, bool alpha);               // 行キーの名前 (i = 0〜11、alpha = 英字か)
-Lbl     flickLabel(int i, bool alpha, int dir);        // 行キーに書く形 (dir = 押している間の倒している方向 0 なし / 1 上 / 2 右 / 3 下 / 4 左。押していなければ -1)
+Lbl     flickLabel(int i, bool alpha, int dir, bool tap = false); // 行キーに書く形 (dir = 押している間の倒している方向 0 なし / 1 上 / 2 右 / 3 下 / 4 左。押していなければ -1。tap = トグル入力で選んでいる)
+int     flickNextPos(int i, bool alpha, int pos);      // トグル入力で、次に出る文字の位置
 wstring keyText(uint16_t kc);                          // 1 行で表す名前 (タップダンスの札などに使う)
 wstring lineText(const Lbl &l);                        // main を 1 行で書く (「レイヤー1」「自動マウス +50」)
 std::vector<wstring> nameLines(uint16_t kc);           // キーの上に大きく書く名前 (「L1」、「自動マウス」「+50」)。修飾キー＋キーは 1 行
