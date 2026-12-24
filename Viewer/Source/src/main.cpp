@@ -526,7 +526,8 @@ struct Anim {
     DWORD keyGap[ROWS][COLS] = {};  // 光っている間に押し直したら、この時刻まで一瞬消す
     uint8_t prevRaw[ROWS] = {};
     DWORD dirLit[5] = {};
-    int   flickKey = 0, flickDir = 0; // フリック入力: 最後に対象だった行キー + 1 と、そのとき倒していた方向
+    struct FlickMem { bool held = false, weak = false, done = false; int dir = 0; };
+    FlickMem flick[ROWS][COLS];   // フリック入力: 行キーごとの、最後の見え方 (held = 押していた / weak = 枠だけだった / dir = 倒していた方向 / done = 倒してから中心に戻した)
     // ダイヤル
     bool  init = false;
     int   lastCw = 0, lastCcw = 0;
@@ -971,17 +972,28 @@ static Lbl labelOfCode(const Model &m, uint16_t kc) {
 }
 
 // 光っている行キーの見え方を決める (down = 今も押している)。フリックの対象は、最後に押した行キー 1 つだけ (st.flickKey)。
-// 押したままでも、もうフリックの対象ではない行キーは枠だけにする (k.weak)。離したあと光が残っている間は、最後に選んでいた文字のまま
-static void flickLook(const Model &m, uint16_t kc, Lbl &l, KeyLook &k, bool down) {
+// 押したままでも、もうフリックの対象ではない行キーは枠だけにする (k.weak)。
+// 離したあと光が残っている間は、離す直前の見え方のまま (枠だけだった行キーは枠だけ、光っていた行キーは最後に選んでいた文字)。
+// 倒してから中心に戻すと、その時点で文字が入力され、離しても何も入力されない。この間 (done) は FLICK_NOSEL (どれも大きくしない)
+static void flickLook(const Model &m, uint16_t kc, Lbl &l, KeyLook &k, bool down, int r, int c) {
     int f = flickIndex(m, kc);
     if (f < 0 || f == FLICK_MARK) return;
-    if (m.st.flickKey == f + 1) { // 同じ行キーをほかにも置いているとき、押した方だけ
-        if (!down && !k.lit) l = withAlias(kc, flickLabel(f, m.st.flickAlpha, -1));
-    } else if (k.lit && down) {
-        k.weak = !k.hide;
-    } else if (k.lit && !l.flick.empty()) {
-        l = flickLabel(f, m.st.flickAlpha, g_anim.flickKey == f + 1 ? g_anim.flickDir : 0);
+    Anim::FlickMem &mem = g_anim.flick[r][c];
+    if (!k.lit || (down && !mem.held)) mem = Anim::FlickMem();
+    if (down) {
+        mem.weak = m.st.flickKey != f + 1;
+        if (!mem.weak) { mem.done = !m.st.flickDir && (mem.done || mem.dir > 0); mem.dir = m.st.flickDir; }
     }
+    mem.held = down;
+    if (m.st.flickKey == f + 1) {
+        if (!down && !k.lit) { l = withAlias(kc, flickLabel(f, m.st.flickAlpha, -1)); return; } // 同じ行キーをほかにも置いているとき、押した方だけ
+    } else {
+        if (!k.lit) return;
+        if (mem.weak) { k.weak = !k.hide; return; }
+        if (l.flick.empty()) return;
+        l = flickLabel(f, m.st.flickAlpha, mem.dir);
+    }
+    if (mem.done && !l.flick.empty()) l.flickSel = FLICK_NOSEL;
 }
 
 // 表示するレイヤーでのラベル。透過なら下のレイヤーで実際に効く割り当てを under に入れる
@@ -1818,7 +1830,6 @@ static void paintBody(Graphics &g, int cw, int ch) {
             g_anim.keyLit[r][c] = now;
         }
     }
-    if (live && st.flickKey) { g_anim.flickKey = st.flickKey; g_anim.flickDir = st.flickDir; }
     int newDir = 0; // 今回新しく倒した十字の向き (デジタル)
     {
         static int prevDirs = 0;
@@ -1918,7 +1929,7 @@ static void paintBody(Graphics &g, int cw, int ch) {
         kl.faint = !kl.hide && kh;
         kl.heat = bandHeat(hidBit(k.r, k.c));
         kl.cntW = bandCountWAt(hidBit(k.r, k.c));
-        if (m.keymapValid) flickLook(m, m.keymap[std::min(view, m.layerCount - 1)][k.r][k.c], l, kl, live && (st.matrix[k.r] & (1 << k.c)));
+        if (m.keymapValid) flickLook(m, m.keymap[std::min(view, m.layerCount - 1)][k.r][k.c], l, kl, live && (st.matrix[k.r] & (1 << k.c)), k.r, k.c);
         drawKey(g, L, k.x, k.y, k.w, k.h, l, hu ? &under : nullptr, kl);
         g_parts.push_back({RectF(L.X(k.x), L.Y(k.y), k.w * u, k.h * u), k.r, k.c, -1});
     }
@@ -2224,11 +2235,11 @@ static void trayAdd(HWND hwnd, HINSTANCE inst) {
     g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     g_nid.uCallbackMessage = WM_TRAY;
     g_nid.hIcon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
-    wcscpy(g_nid.szTip, L"GBC24 Viewer 1.4.0");
+    wcscpy(g_nid.szTip, L"GBC24 Viewer 1.4.1");
     Shell_NotifyIconW(NIM_ADD, &g_nid);
 }
 static void trayTip(Link l) {
-    swprintf(g_nid.szTip, 128, L"GBC24 Viewer 1.4.0 — %ls", linkWord(l));
+    swprintf(g_nid.szTip, 128, L"GBC24 Viewer 1.4.1 — %ls", linkWord(l));
     NOTIFYICONDATAW n = g_nid;
     n.uFlags = NIF_TIP;
     Shell_NotifyIconW(NIM_MODIFY, &n);

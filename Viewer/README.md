@@ -15,7 +15,7 @@ Android のスマホやタブレットで使う Android 版は、[Android](Andro
 
 ## ダウンロード
 
-[Releases](https://github.com/kushima8/GBC24/releases) から `GBC24Viewer_1.4.0.zip` をダウンロードして、好きなフォルダに展開してください。  
+[Releases](https://github.com/kushima8/GBC24/releases) から `GBC24Viewer_1.4.1.zip` をダウンロードして、好きなフォルダに展開してください。  
 インストールはいりません。`GBC24Viewer.exe` を起動するだけで使えます。
 
 ## 使い方

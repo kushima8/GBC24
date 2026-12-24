@@ -208,8 +208,12 @@ public class ViewerView extends View {
     private final long[][] keyLit = new long[ROWS][COLS], keyGap = new long[ROWS][COLS];
     private final int[] prevRaw = new int[ROWS];
     private final long[] dirLit = new long[5];
-    /** フリック入力: 最後に対象だった行キー + 1 と、そのとき倒していた方向 */
-    private int lastFlickKey, lastFlickDir;
+    /** フリック入力: 行キーごとの、最後の見え方 (held = 押していた / weak = 枠だけだった / dir = 倒していた方向 / done = 倒してから中心に戻した) */
+    private static final class FlickMem {
+        boolean held, weak, done;
+        int dir;
+    }
+    private final FlickMem[] flickMem = new FlickMem[ROWS * COLS];
     private int prevDirs;
     private boolean animInit;
     private int lastCw, lastCcw;
@@ -311,14 +315,36 @@ public class ViewerView extends View {
     }
 
     /** 光っている行キーの見え方を決める (down = 今も押している)。フリックの対象は、最後に押した行キー 1 つだけ (st.flickKey)。
-     *  押したままでも、もうフリックの対象ではない行キーは枠だけにする (k.weak)。離したあと光が残っている間は、最後に選んでいた文字のまま */
-    private Labels.Lbl flickLook(Model m, int kc, Labels.Lbl l, KeyLook k, boolean down) {
+     *  押したままでも、もうフリックの対象ではない行キーは枠だけにする (k.weak)。
+     *  離したあと光が残っている間は、離す直前の見え方のまま (枠だけだった行キーは枠だけ、光っていた行キーは最後に選んでいた文字)。
+     *  倒してから中心に戻すと、その時点で文字が入力され、離しても何も入力されない。この間 (done) は FLICK_NOSEL (どれも大きくしない) */
+    private Labels.Lbl flickLook(Model m, int kc, Labels.Lbl l, KeyLook k, boolean down, int r, int c) {
         int f = flickIndex(m, kc);
         if (f < 0 || f == Labels.FLICK_MARK) return l;
-        if (m.st.flickKey == f + 1) return down || k.lit ? l : withAlias(kc, Labels.flickLabel(f, m.st.flickAlpha, -1)); // 同じ行キーをほかにも置いているとき、押した方だけ
-        if (!k.lit) return l;
-        if (down) { k.weak = !k.hide; return l; }
-        return l.flick != null ? Labels.flickLabel(f, m.st.flickAlpha, lastFlickKey == f + 1 ? lastFlickDir : 0) : l;
+        FlickMem mem = flickMem[r * COLS + c];
+        if (mem == null) mem = flickMem[r * COLS + c] = new FlickMem();
+        if (!k.lit || (down && !mem.held)) {
+            mem.weak = mem.done = false;
+            mem.dir = 0;
+        }
+        if (down) {
+            mem.weak = m.st.flickKey != f + 1;
+            if (!mem.weak) {
+                mem.done = m.st.flickDir == 0 && (mem.done || mem.dir > 0);
+                mem.dir = m.st.flickDir;
+            }
+        }
+        mem.held = down;
+        if (m.st.flickKey == f + 1) {
+            if (!down && !k.lit) return withAlias(kc, Labels.flickLabel(f, m.st.flickAlpha, -1)); // 同じ行キーをほかにも置いているとき、押した方だけ
+        } else {
+            if (!k.lit) return l;
+            if (mem.weak) { k.weak = !k.hide; return l; }
+            if (l.flick == null) return l;
+            l = Labels.flickLabel(f, m.st.flickAlpha, mem.dir);
+        }
+        if (mem.done && l.flick != null) l.flickSel = Labels.FLICK_NOSEL;
+        return l;
     }
 
     /** 表示するレイヤーでのラベル。透過なら下のレイヤーで効く割り当てを under に入れる */
@@ -879,7 +905,6 @@ public class ViewerView extends View {
                 keyLit[r][c] = now;
             }
         }
-        if (live && st.flickKey != 0) { lastFlickKey = st.flickKey; lastFlickDir = st.flickDir; }
         int newDir;
         {
             int dirs = 0;
@@ -955,7 +980,7 @@ public class ViewerView extends View {
             kl.blink = unlockKey(m, k.r, k.c, now);
             kl.hide = hide || (kh && (overlay || !hub.showHiddenNormal));
             kl.faint = !kl.hide && kh;
-            if (m.keymapValid) l = flickLook(m, m.keymap[Math.min(view, m.layerCount - 1)][k.r][k.c], l, kl, live && (st.matrix[k.r] & (1 << k.c)) != 0);
+            if (m.keymapValid) l = flickLook(m, m.keymap[Math.min(view, m.layerCount - 1)][k.r][k.c], l, kl, live && (st.matrix[k.r] & (1 << k.c)) != 0, k.r, k.c);
             drawKey(g, L, k.x, k.y, k.w, k.h, l, lu[1], kl, shadow);
             parts.add(new Part(new RectF(L.X(k.x), L.Y(k.y), L.X(k.x + k.w), L.Y(k.y + k.h)), k.r, k.c, -1));
         }
